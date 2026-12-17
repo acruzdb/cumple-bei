@@ -34,6 +34,7 @@ const letterBodyEl     = document.getElementById('letter-body');
 const letterPostmarkEl = document.getElementById('letter-postmark');
 
 let toastTimer = null;
+let slotOpening = false;
 const STEP_FADE_MS = 500;
 
 /* ---------------- Construir los casilleros ---------------- */
@@ -57,16 +58,23 @@ function buildSlots(){
     );
 
     btn.innerHTML = `
+      <span class="slot-cavity" aria-hidden="true"></span>
       <span class="slot-preview" aria-hidden="true"></span>
-      <span class="slot-plate">
-        <span class="plate-age">${letter.age}</span>
-        <span class="plate-year">${letter.year}</span>
+      <span class="slot-door" aria-hidden="true">
+        <span class="slot-plate">
+          <span class="plate-age">${letter.age}</span>
+          <span class="plate-year">${letter.year}</span>
+        </span>
+        <span class="slot-led"></span>
+        <span class="slot-knob"></span>
       </span>
     `;
 
     if (letter.unlocked){
       const preview = btn.querySelector('.slot-preview');
-      preview.style.setProperty('--slot-photo', `url('${photoBasePath(letter.year)}.jpg')`);
+      resolvePhoto(letter.year).then(src => {
+        if (src) preview.style.setProperty('--slot-photo', `url('${src}')`);
+      });
     }
 
     btn.addEventListener('click', () => onSlotClick(letter, btn));
@@ -79,6 +87,25 @@ function buildSlots(){
 
 function photoBasePath(year){
   return `assets/photos/${year}`;
+}
+
+/* Busca la foto de un año probando las extensiones (jpg, jpeg, png, webp) */
+const photoCache = {};
+function resolvePhoto(year){
+  if (!photoCache[year]){
+    photoCache[year] = new Promise(resolve => {
+      let i = 0;
+      const img = new Image();
+      const next = () => {
+        if (i >= PHOTO_EXTENSIONS.length){ resolve(null); return; }
+        img.src = `${photoBasePath(year)}.${PHOTO_EXTENSIONS[i++]}`;
+      };
+      img.onload = () => resolve(img.src);
+      img.onerror = next;
+      next();
+    });
+  }
+  return photoCache[year];
 }
 
 /* ---------------- Animación de aparición al hacer scroll ---------------- */
@@ -110,7 +137,14 @@ function onSlotClick(letter, btn){
     );
     return;
   }
-  openLetterFlow(letter);
+  if (slotOpening) return;
+  slotOpening = true;
+  if (navigator.vibrate) navigator.vibrate(10);
+  btn.classList.add('is-opening');           // la puerta se abre y la postal asoma
+  setTimeout(() => {
+    openLetterFlow(letter);
+    setTimeout(() => { btn.classList.remove('is-opening'); slotOpening = false; }, 700);
+  }, 1150);
 }
 
 /* ---------------- Toast ---------------- */
@@ -149,7 +183,7 @@ function resetFlow(){
   postcardFlipEl.classList.remove('is-flipped');
   postcardEl.classList.remove('is-leaving');
   envelopeEl.classList.remove('is-open');
-  letterPaperEl.classList.remove('is-active');
+  letterPaperEl.classList.remove('is-active', 'unroll');
   postcardHintEl.textContent = 'Toca la postal para darle la vuelta';
 }
 
@@ -192,12 +226,17 @@ postcardFlipEl.addEventListener('click', () => {
 
 /* ---------------- Romper el sello ---------------- */
 function breakSeal(){
-  envelopeEl.classList.add('is-open');
+  if (envelopeEl.classList.contains('is-open')) return;
+  if (navigator.vibrate) navigator.vibrate(18);
+  envelopeEl.classList.add('is-open');       // el sello se parte y la solapa se abre
   setTimeout(() => {
+    // medimos la hoja para que el rodillo recorra justo su altura al desenrollarse
+    letterPaperEl.style.setProperty('--h', letterPaperEl.querySelector('.scroll-sheet').offsetHeight + 'px');
+    letterPaperEl.classList.add('unroll');
     setStep(letterPaperEl);
     letterScrollEl.scrollTop = 0;
     letterScrollEl.focus({ preventScroll: true });
-  }, 550);
+  }, 950);
 }
 
 /* ---------------- Volver al buzón ---------------- */
@@ -207,5 +246,41 @@ closeBtn.addEventListener('click', () => {
   mailboxView.classList.add('is-active');
 });
 
+/* ---------------- Pantalla de carga ---------------- */
+function runLoader(){
+  const loader = document.getElementById('loader');
+  const env    = document.getElementById('loader-env');
+  const route  = document.getElementById('loader-route');
+  if (!loader) return;
+  loader.classList.add('is-play');
+
+  // la carta recorre la curva hasta el buzón
+  if (env && route && env.animate){
+    const len = route.getTotalLength(), N = 40, frames = [];
+    for (let i = 0; i <= N; i++){
+      const t = i / N, p = route.getPointAtLength(len * t);
+      const q = route.getPointAtLength(Math.min(len, len * t + 2));
+      const a = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI * .5;
+      frames.push({ transform: `translate(${p.x}px, ${p.y}px) rotate(${a}deg) scale(${t > .93 ? 1 - (t - .93) * 9 : 1})`, opacity: 1, offset: t });
+    }
+    env.animate(frames, { duration: 2300, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' });
+  } else if (env){ env.style.display = 'none'; }
+
+  const minWait = new Promise(r => setTimeout(r, 3300));
+  const fonts   = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  const firstUnlocked = LETTERS.find(l => l.unlocked);
+  const photo   = firstUnlocked ? resolvePhoto(firstUnlocked.year) : Promise.resolve();
+  const maxWait = new Promise(r => setTimeout(r, 7000));
+
+  Promise.race([Promise.all([fonts, photo]), maxWait]).then(() => minWait).then(() => {
+    loader.classList.add('is-ready');
+    setTimeout(() => {
+      loader.classList.add('is-done');
+      setTimeout(() => loader.remove(), 800);
+    }, 350);
+  });
+}
+
 /* ---------------- Init ---------------- */
 buildSlots();
+runLoader();
