@@ -10,7 +10,11 @@
 //      párrafo). Mientras "body" esté vacío, el cajón se ve pero
 //      la carta no se abre.
 //   4. "heading" es el título de la carta, "icon" el dibujito del cajón.
-//   5. Opcional: la foto de la postal se busca en assets/photos/<id>.jpg
+//   5. "theme" cambia el papel y los colores: "ano-nuevo", "san-valentin",
+//      "navidad", "aniversario" (o "cumple", el de siempre).
+//      "seal" cambia el dibujo del sello de cera: "corazon", "estrella",
+//      "lazo", "copo" o "anillo".
+//   6. Opcional: la foto de la postal se busca en assets/photos/<id>.jpg
 //      (si no existe, se muestra el aviso de foto pendiente).
 // ============================================================
 
@@ -21,6 +25,8 @@ const SPECIAL = [
     name: "Año Nuevo",
     date: "2027-01-01",
     heading: "Feliz año nuevo",
+    theme: "ano-nuevo",
+    seal: "estrella",
     orientation: "horizontal", // "horizontal" o "vertical"
     body: []
   }

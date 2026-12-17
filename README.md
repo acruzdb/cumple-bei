@@ -90,3 +90,15 @@ formato más alto y estrecho, tanto en el casillero como al abrirla.
   variables `--font-*` en `style.css`.
 - **Icono de la pestaña**: es `assets/favicon.svg` (un corazón). Puedes
   sustituirlo por cualquier otro SVG con el mismo nombre de archivo.
+
+## Novedades del rediseño
+
+- **Fechas especiales:** icono del sobre arriba a la derecha. Se editan en
+  `js/special-data.js` (fecha, texto, `theme` y `seal`).
+- **Temas de papel y sello:** `cumple`, `ano-nuevo`, `san-valentin`, `navidad`,
+  `aniversario`; sellos `corazon`, `estrella`, `lazo`, `copo`, `anillo`.
+- **Cartas leídas:** cada casillero/cajón abierto recibe un sello «LEÍDA»
+  (se guarda en el propio móvil).
+- **Sonidos:** botón del altavoz arriba a la izquierda (apagado por defecto).
+- **Instalable:** `manifest.webmanifest` + `sw.js`. Al cambiar archivos de la
+  web, sube el número de `CACHE` en `sw.js` si quieres forzar la actualización.

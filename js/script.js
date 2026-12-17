@@ -35,6 +35,7 @@ const letterPostmarkEl = document.getElementById('letter-postmark');
 
 let toastTimer = null;
 let slotOpening = false;
+let currentReadKey = null;
 const STEP_FADE_MS = 500;
 
 /* ---------------- Construir los casilleros ---------------- */
@@ -47,6 +48,7 @@ function buildSlots(){
   LETTERS.forEach((letter) => {
     const btn = document.createElement('button');
     btn.className = 'slot';
+    btn.dataset.key = 'y' + letter.year;
     btn.type = 'button';
     if (letter.unlocked) btn.classList.add('is-unlocked');
     if (letter.year === currentYear) btn.classList.add('is-current');
@@ -67,6 +69,7 @@ function buildSlots(){
         </span>
         <span class="slot-led"></span>
         <span class="slot-knob"></span>
+        <span class="read-stamp">LEÍDA</span>
       </span>
     `;
 
@@ -83,6 +86,7 @@ function buildSlots(){
 
   slotsGrid.appendChild(frag);
   observeSlots();
+  applyRead();
 }
 
 function photoBasePath(year){
@@ -129,6 +133,7 @@ function observeSlots(){
 /* ---------------- Click en un casillero ---------------- */
 function onSlotClick(letter, btn){
   if (!letter.unlocked){
+    Sound.play('knock');
     showToast(`Esta carta llegará el 28 de agosto de ${letter.year} 🖋️`);
     btn.animate(
       [{ transform:'translateX(0)' }, { transform:'translateX(-4px)' },
@@ -140,6 +145,7 @@ function onSlotClick(letter, btn){
   if (slotOpening) return;
   slotOpening = true;
   if (navigator.vibrate) navigator.vibrate(10);
+  Sound.play('door');
   btn.classList.add('is-opening');           // la puerta se abre y la postal asoma
   setTimeout(() => {
     openLetterFlow(letter);
@@ -194,6 +200,15 @@ function openLetterFlow(letter){
   postcardEl.classList.toggle('is-vertical', letter.orientation === 'vertical');
   postcardStampYearEl.textContent = letter.stampText || letter.year;
 
+  // matasellos con la fecha real, tema de la ocasión y sello propio
+  const dp = letter.dateParts || { d: 28, m: 8, y: letter.year };
+  document.getElementById('pm-d').textContent = dp.d;
+  document.getElementById('pm-m').textContent = MONTHS_ES[dp.m - 1].slice(0, 3).toUpperCase();
+  document.getElementById('pm-y').textContent = dp.y;
+  letterView.dataset.theme = letter.theme || 'cumple';
+  document.querySelectorAll('.seal-half use').forEach(u => u.setAttribute('href', '#wax-' + (letter.seal || 'corazon')));
+  currentReadKey = letter.readKey || ('y' + letter.year);
+
   letterPostmarkEl.textContent = letter.postmark || `28 de ${MONTHS_ES[7]} de ${letter.year}`;
   letterTitleEl.textContent = letter.heading || `${letter.age} años`;
   letterBodyEl.innerHTML = letter.body.map(p => `<p>${p}</p>`).join('');
@@ -201,6 +216,7 @@ function openLetterFlow(letter){
   setStep(postcardEl);
 
   mailboxView.classList.remove('is-active');
+  document.body.classList.add('in-letter');
   letterView.classList.add('is-active');
   letterView.setAttribute('aria-hidden', 'false');
 
@@ -212,6 +228,7 @@ postcardFlipEl.addEventListener('click', () => {
   if (postcardEl.classList.contains('is-leaving')) return;
 
   if (!postcardFlipEl.classList.contains('is-flipped')){
+    Sound.play('flip');
     postcardFlipEl.classList.add('is-flipped');
     postcardHintEl.textContent = 'Tócala de nuevo para ver la carta';
     return;
@@ -228,10 +245,13 @@ postcardFlipEl.addEventListener('click', () => {
 function breakSeal(){
   if (envelopeEl.classList.contains('is-open')) return;
   if (navigator.vibrate) navigator.vibrate(18);
+  Sound.play('crack');
   envelopeEl.classList.add('is-open');       // el sello se parte y la solapa se abre
   setTimeout(() => {
     // medimos la hoja para que el rodillo recorra justo su altura al desenrollarse
     letterPaperEl.style.setProperty('--h', letterPaperEl.querySelector('.scroll-sheet').offsetHeight + 'px');
+    Sound.play('paper');
+    markRead(currentReadKey);
     letterPaperEl.classList.add('unroll');
     setStep(letterPaperEl);
     letterScrollEl.scrollTop = 0;
@@ -242,9 +262,37 @@ function breakSeal(){
 /* ---------------- Volver al buzón ---------------- */
 closeBtn.addEventListener('click', () => {
   letterView.classList.remove('is-active');
+  document.body.classList.remove('in-letter');
   letterView.setAttribute('aria-hidden', 'true');
   mailboxView.classList.add('is-active');
+  setTimeout(() => { applyRead(currentReadKey); }, 450);
 });
+
+/* ---------------- Cartas leídas ---------------- */
+const READ_KEY = 'bei-read';
+function readList(){
+  try { return JSON.parse(localStorage.getItem(READ_KEY)) || []; } catch (e) { return []; }
+}
+function markRead(key){
+  const l = readList();
+  if (!l.includes(key)){
+    l.push(key);
+    try { localStorage.setItem(READ_KEY, JSON.stringify(l)); } catch (e) {}
+    return true;
+  }
+  return false;
+}
+function applyRead(freshKey){
+  const l = readList();
+  document.querySelectorAll('[data-key]').forEach(el => {
+    const read = l.includes(el.dataset.key);
+    el.classList.toggle('is-read', read);
+    if (read && freshKey && el.dataset.key === freshKey){
+      el.classList.add('stamp-new');
+      setTimeout(() => el.classList.remove('stamp-new'), 1400);
+    }
+  });
+}
 
 /* ---------------- Fechas especiales ---------------- */
 const specialBtn   = document.getElementById('special-btn');
@@ -300,6 +348,7 @@ function renderSpecial(){
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'sp' + (isNew ? ' is-today' : '') + (locked ? ' is-locked' : '');
+    card.dataset.key = 's-' + item.id;
     const [y, m, d] = item.date.split('-');
     card.setAttribute('aria-label', `${item.name}, ${d}-${m}-${y}. ` + (locked ? `Faltan ${n} días` : 'Disponible'));
     card.innerHTML = `
@@ -311,10 +360,12 @@ function renderSpecial(){
         ${locked ? '<span class="sp-lock">🔒</span>' : ''}
         <span class="sp-name">${item.name}</span>
         <span class="sp-cd">${countdownLabel(n)}</span>
+        <span class="read-stamp">LEÍDA</span>
       </span>`;
     card.addEventListener('click', () => onSpecialClick(item));
     specialRow.appendChild(card);
   });
+  applyRead();
 }
 
 function openSpecial(){
@@ -332,6 +383,7 @@ function closeSpecial(){
 function onSpecialClick(item){
   const n = daysUntil(item);
   if (n > 0){
+    Sound.play('knock');
     showToast(`Esta carta llegará el ${formatDMY(item)} · ${n === 1 ? 'falta 1 día' : `faltan ${n} días`} 🖋️`);
     return;
   }
@@ -350,6 +402,10 @@ function onSpecialClick(item){
       postmark: `${d} de ${MONTHS_ES[m - 1]} de ${y}`,
       heading: item.heading,
       orientation: item.orientation,
+      dateParts: { d, m, y },
+      theme: item.theme,
+      seal: item.seal,
+      readKey: 's-' + item.id,
       body: item.body
     });
     renderSpecial();
@@ -382,6 +438,68 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSpecial
 })();
 
 renderSpecial();
+
+/* ---------------- Botón de sonido ---------------- */
+const soundBtn = document.getElementById('sound-btn');
+const soundIco = document.getElementById('sound-ico');
+function paintSound(){
+  soundIco.textContent = Sound.enabled ? '🔊' : '🔇';
+  soundBtn.setAttribute('aria-pressed', String(Sound.enabled));
+  soundBtn.setAttribute('aria-label', Sound.enabled ? 'Silenciar sonidos' : 'Activar sonidos');
+}
+soundBtn.addEventListener('click', () => { Sound.set(!Sound.enabled); paintSound(); });
+paintSound();
+
+/* ---------------- Instalar como app ---------------- */
+let deferredInstall = null;
+const installHint  = document.getElementById('install-hint');
+const installText  = document.getElementById('install-text');
+const installGo    = document.getElementById('install-go');
+const installClose = document.getElementById('install-close');
+const INSTALL_KEY  = 'bei-install-dismissed';
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+});
+window.addEventListener('appinstalled', () => { installHint.hidden = true; });
+
+function maybeShowInstallHint(){
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(INSTALL_KEY) === '1'; } catch (e) {}
+  if (isStandalone || dismissed) return;
+  if (deferredInstall){
+    installText.textContent = 'Instala la web para abrirla como una app.';
+    installGo.hidden = false;
+  } else if (isIOS){
+    installText.innerHTML = 'Para tenerla en tu pantalla de inicio, toca <b>Compartir</b> <span aria-hidden="true">⬆︎</span> y luego «Añadir a pantalla de inicio».';
+    installGo.hidden = true;
+  } else {
+    return;
+  }
+  installHint.hidden = false;
+  requestAnimationFrame(() => installHint.classList.add('is-visible'));
+}
+installClose.addEventListener('click', () => {
+  installHint.classList.remove('is-visible');
+  setTimeout(() => { installHint.hidden = true; }, 500);
+  try { localStorage.setItem(INSTALL_KEY, '1'); } catch (e) {}
+});
+installGo.addEventListener('click', async () => {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  try { await deferredInstall.userChoice; } catch (e) {}
+  deferredInstall = null;
+  installHint.classList.remove('is-visible');
+  setTimeout(() => { installHint.hidden = true; }, 500);
+});
+setTimeout(maybeShowInstallHint, 9000);
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:'){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
 
 /* ---------------- Pantalla de carga ---------------- */
 function runLoader(){
