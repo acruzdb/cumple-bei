@@ -14,7 +14,22 @@
 
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body class="is-loading">
+
+<!-- ============ PANTALLA DE CARGA ============ -->
+<div id="loader" class="loader" role="status" aria-live="polite" aria-label="Cargando el buzón">
+  <div class="loader-inner">
+    <div class="loader-envelope" aria-hidden="true">
+      <span class="loader-env-back"></span>
+      <span class="loader-env-flap"></span>
+      <span class="loader-env-seal"></span>
+    </div>
+    <p class="loader-title">Bei</p>
+    <p class="loader-text">Abriendo el buzón…</p>
+    <div class="loader-bar" aria-hidden="true"><span class="loader-bar-fill" id="loader-fill"></span></div>
+  </div>
+</div>
+
 
 <!-- ============ VISTA 1: EL BUZÓN ============ -->
 <main id="mailbox-view" class="view is-active no-scrollbar">

@@ -33,8 +33,12 @@ const letterTitleEl    = document.getElementById('letter-title');
 const letterBodyEl     = document.getElementById('letter-body');
 const letterPostmarkEl = document.getElementById('letter-postmark');
 
+const loaderEl     = document.getElementById('loader');
+const loaderFillEl = document.getElementById('loader-fill');
+
 let toastTimer = null;
 const STEP_FADE_MS = 500;
+const photoUrls = {}; // año -> URL de la foto que realmente existe
 
 /* ---------------- Construir los casilleros ---------------- */
 function buildSlots(){
@@ -66,7 +70,9 @@ function buildSlots(){
 
     if (letter.unlocked){
       const preview = btn.querySelector('.slot-preview');
-      preview.style.setProperty('--slot-photo', `url('${photoBasePath(letter.year)}.jpg')`);
+      const url = photoUrls[letter.year];
+      // Ruta absoluta: dentro de una variable CSS la url() se resuelve desde css/, no desde la raíz
+      if (url) preview.style.setProperty('--slot-photo', `url('${new URL(url, document.baseURI).href}')`);
     }
 
     btn.addEventListener('click', () => onSlotClick(letter, btn));
@@ -74,7 +80,6 @@ function buildSlots(){
   });
 
   slotsGrid.appendChild(frag);
-  observeSlots();
 }
 
 function photoBasePath(year){
@@ -134,7 +139,7 @@ function loadPhoto(year){
     }
   };
   postcardPhotoEl.alt = `Foto de Bei, cumpleaños ${year}`;
-  postcardPhotoEl.src = `${photoBasePath(year)}.${PHOTO_EXTENSIONS[0]}`;
+  postcardPhotoEl.src = photoUrls[year] || `${photoBasePath(year)}.${PHOTO_EXTENSIONS[0]}`;
   fallbackPathEl.textContent = `assets/photos/${year}.jpg`;
 }
 
@@ -207,5 +212,57 @@ closeBtn.addEventListener('click', () => {
   mailboxView.classList.add('is-active');
 });
 
+/* ---------------- Pantalla de carga ---------------- */
+const LOADER_MIN_MS = 1600;  // que se vea la animación aunque todo cargue al instante
+const LOADER_MAX_MS = 7000;  // si algo tarda demasiado, entramos igualmente
+
+function setProgress(value){
+  loaderFillEl.style.setProperty('--progress', Math.min(1, value).toFixed(2));
+}
+
+// Precarga la foto de un año probando cada extensión; devuelve la URL que funcione.
+function preloadPhoto(year){
+  return new Promise((resolve) => {
+    let i = 0;
+    const tryNext = () => {
+      if (i >= PHOTO_EXTENSIONS.length) return resolve(null);
+      const url = `${photoBasePath(year)}.${PHOTO_EXTENSIONS[i++]}`;
+      const img = new Image();
+      img.onload  = () => { photoUrls[year] = url; resolve(url); };
+      img.onerror = tryNext;
+      img.src = url;
+    };
+    tryNext();
+  });
+}
+
+function timeout(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+async function init(){
+  const started = performance.now();
+
+  // Pasos reales: fuentes + una foto por cada carta desbloqueada
+  const unlocked = LETTERS.filter(l => l.unlocked);
+  const total = 1 + unlocked.length;
+  let done = 0;
+  const step = (p) => p.catch(() => null).then(() => { done++; setProgress(.1 + .85 * done / total); });
+
+  const fonts  = step(document.fonts ? document.fonts.ready : Promise.resolve());
+  const photos = unlocked.map(l => step(preloadPhoto(l.year)));
+
+  await Promise.race([ Promise.all([fonts, ...photos]), timeout(LOADER_MAX_MS) ]);
+  setProgress(1);
+
+  const wait = LOADER_MIN_MS - (performance.now() - started);
+  if (wait > 0) await timeout(wait);
+
+  buildSlots();                         // construido con las fotos ya en caché
+  document.body.classList.remove('is-loading');
+  loaderEl.classList.add('is-done');    // fundido suave hacia el buzón
+  loaderEl.setAttribute('aria-hidden', 'true');
+  setTimeout(observeSlots, 250);        // los casilleros aparecen en cascada al irse el loader
+  setTimeout(() => loaderEl.remove(), 800);
+}
+
 /* ---------------- Init ---------------- */
-buildSlots();
+init();

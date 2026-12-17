@@ -767,3 +767,116 @@ button{ font-family: inherit; }
   .letter-paper{ max-height: 92dvh; }
   .letter-scroll{ max-height: 92dvh; }
 }
+
+
+/* =========================================================
+   PANTALLA DE CARGA
+   Cubre todo hasta que fuentes y fotos están listas. Si el JS
+   fallara, la animación `loader-failsafe` la retira sola.
+   ========================================================= */
+.loader{
+  position:fixed;
+  inset:0;
+  z-index:100;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(226,113,29,.16), transparent 60%),
+    var(--cream);
+  opacity:1;
+  visibility:visible;
+  transition: opacity .7s var(--ease-soft), visibility 0s linear .7s;
+  animation: loader-failsafe 0s linear 12s forwards;
+}
+.loader.is-done{ opacity:0; visibility:hidden; pointer-events:none; }
+@keyframes loader-failsafe{ to{ opacity:0; visibility:hidden; pointer-events:none; } }
+
+.loader-inner{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  width: min(78vw, 280px);
+}
+
+/* mini sobre que respira y abre/cierra la solapa */
+.loader-envelope{
+  position:relative;
+  width: 104px;
+  height: 70px;
+  margin-bottom: 1.2rem;
+  filter: drop-shadow(0 10px 14px var(--shadow));
+  animation: loader-bob 2.4s ease-in-out infinite;
+}
+.loader-env-back{
+  position:absolute; inset:0;
+  border-radius: 6px;
+  background: var(--parchment-edge);
+}
+.loader-env-flap{
+  position:absolute; left:0; right:0; top:0; height:60%;
+  background: linear-gradient(160deg, #e6d0a0, #c3a86e 65%, #a98a56);
+  clip-path: polygon(0 0, 100% 0, 50% 92%);
+  border-radius: 6px 6px 0 0;
+  transform-origin: top center;
+  animation: loader-flap 2.4s var(--ease) infinite;
+}
+.loader-env-seal{
+  position:absolute;
+  left:50%; top:46%;
+  width: 20px; height: 20px;
+  transform: translate(-50%,-50%);
+  border-radius: 46% 54% 52% 48% / 48% 44% 56% 52%;
+  background: radial-gradient(circle at 38% 32%, var(--wax-light), var(--wax) 55%, var(--wax-dark));
+  box-shadow: 0 2px 4px var(--shadow), inset 0 -2px 3px rgba(0,0,0,.3);
+  animation: loader-seal 2.4s ease-in-out infinite;
+}
+@keyframes loader-bob{ 0%,100%{ transform: translateY(0); } 50%{ transform: translateY(-5px); } }
+@keyframes loader-flap{
+  0%,35%{ transform: rotateX(0deg); }
+  60%,85%{ transform: rotateX(160deg); }
+  100%{ transform: rotateX(0deg); }
+}
+@keyframes loader-seal{
+  0%,35%{ opacity:1; transform: translate(-50%,-50%) scale(1); }
+  55%,85%{ opacity:0; transform: translate(-50%,-50%) scale(.4); }
+  100%{ opacity:1; transform: translate(-50%,-50%) scale(1); }
+}
+
+.loader-title{
+  margin:0;
+  font-family: var(--font-script);
+  font-weight:700;
+  font-size: 3rem;
+  line-height:1;
+  background: linear-gradient(180deg, var(--orange-light), var(--orange) 65%, var(--orange-dark));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.loader-text{
+  margin: .5rem 0 1rem;
+  font-style: italic;
+  font-size: .95rem;
+  color: var(--ink-soft);
+}
+.loader-bar{
+  width:100%;
+  height:4px;
+  border-radius:999px;
+  background: rgba(168,78,20,.15);
+  overflow:hidden;
+}
+.loader-bar-fill{
+  display:block;
+  height:100%;
+  width:100%;
+  border-radius:999px;
+  background: linear-gradient(90deg, var(--orange-light), var(--orange));
+  transform-origin:left center;
+  transform: scaleX(var(--progress, .05));
+  transition: transform .5s var(--ease);
+}
+
+/* mientras carga, el buzón no recibe toques ni scroll */
+body.is-loading #mailbox-view{ pointer-events:none; }
