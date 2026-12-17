@@ -190,12 +190,12 @@ function resetFlow(){
 /* ---------------- Abrir el flujo completo para un año ---------------- */
 function openLetterFlow(letter){
   resetFlow();
-  loadPhoto(letter.year);
+  loadPhoto(letter.photoKey || letter.year);
   postcardEl.classList.toggle('is-vertical', letter.orientation === 'vertical');
-  postcardStampYearEl.textContent = letter.year;
+  postcardStampYearEl.textContent = letter.stampText || letter.year;
 
-  letterPostmarkEl.textContent = `28 de ${MONTHS_ES[7]} de ${letter.year}`;
-  letterTitleEl.textContent = `${letter.age} años`;
+  letterPostmarkEl.textContent = letter.postmark || `28 de ${MONTHS_ES[7]} de ${letter.year}`;
+  letterTitleEl.textContent = letter.heading || `${letter.age} años`;
   letterBodyEl.innerHTML = letter.body.map(p => `<p>${p}</p>`).join('');
 
   setStep(postcardEl);
@@ -245,6 +245,143 @@ closeBtn.addEventListener('click', () => {
   letterView.setAttribute('aria-hidden', 'true');
   mailboxView.classList.add('is-active');
 });
+
+/* ---------------- Fechas especiales ---------------- */
+const specialBtn   = document.getElementById('special-btn');
+const specialDot   = document.getElementById('special-dot');
+const specialWrap  = document.getElementById('special-wrap');
+const specialShade = document.getElementById('special-shade');
+const specialSheet = document.getElementById('special-sheet');
+const specialRow   = document.getElementById('special-row');
+const SEEN_KEY = 'bei-special-seen';
+
+function specialDate(item){
+  const [y, m, d] = item.date.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+function formatDMY(item){
+  const [y, m, d] = item.date.split('-');
+  return `${d}-${m}-${y}`;
+}
+function daysUntil(item){
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  return Math.round((specialDate(item) - t) / 86400000);
+}
+function seenList(){
+  try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || []; } catch (e) { return []; }
+}
+function markSeen(id){
+  const l = seenList();
+  if (!l.includes(id)){
+    l.push(id);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(l)); } catch (e) {}
+  }
+}
+function isNewSpecial(item){
+  return daysUntil(item) <= 0 && item.body && item.body.length && !seenList().includes(item.id);
+}
+function countdownLabel(n){
+  if (n <= 0) return 'Ábrela hoy';
+  if (n === 1) return 'Mañana';
+  return `${n} días`;
+}
+
+function renderSpecial(){
+  const newCount = SPECIAL.filter(isNewSpecial).length;
+  specialDot.hidden = newCount === 0;
+  specialDot.textContent = newCount;
+  specialBtn.classList.toggle('is-pulse', newCount > 0);
+
+  specialRow.innerHTML = '';
+  SPECIAL.forEach(item => {
+    const n = daysUntil(item);
+    const isNew = isNewSpecial(item);
+    const locked = n > 0;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'sp' + (isNew ? ' is-today' : '') + (locked ? ' is-locked' : '');
+    const [y, m, d] = item.date.split('-');
+    card.setAttribute('aria-label', `${item.name}, ${d}-${m}-${y}. ` + (locked ? `Faltan ${n} días` : 'Disponible'));
+    card.innerHTML = `
+      ${isNew ? '<span class="sp-ribbon">¡NUEVA!</span>' : ''}
+      <span class="sp-cav" aria-hidden="true"></span>
+      <span class="sp-door" aria-hidden="true">
+        <span class="sp-ico">${item.icon}</span>
+        <span class="sp-plate"><b>${d}-${m}</b><i>${y}</i></span>
+        ${locked ? '<span class="sp-lock">🔒</span>' : ''}
+        <span class="sp-name">${item.name}</span>
+        <span class="sp-cd">${countdownLabel(n)}</span>
+      </span>`;
+    card.addEventListener('click', () => onSpecialClick(item));
+    specialRow.appendChild(card);
+  });
+}
+
+function openSpecial(){
+  renderSpecial();
+  specialSheet.style.transform = '';
+  specialWrap.classList.add('is-open');
+  specialWrap.setAttribute('aria-hidden', 'false');
+}
+function closeSpecial(){
+  specialWrap.classList.remove('is-open');
+  specialWrap.setAttribute('aria-hidden', 'true');
+  specialSheet.style.transform = '';
+}
+
+function onSpecialClick(item){
+  const n = daysUntil(item);
+  if (n > 0){
+    showToast(`Esta carta llegará el ${formatDMY(item)} · ${n === 1 ? 'falta 1 día' : `faltan ${n} días`} 🖋️`);
+    return;
+  }
+  if (!item.body || !item.body.length){
+    showToast('Esta carta todavía se está escribiendo 🖋️');
+    return;
+  }
+  markSeen(item.id);
+  closeSpecial();
+  const [y, m, d] = item.date.split('-').map(Number);
+  setTimeout(() => {
+    openLetterFlow({
+      year: y,
+      photoKey: item.id,
+      stampText: `${String(d).padStart(2, '0')}·${String(m).padStart(2, '0')}`,
+      postmark: `${d} de ${MONTHS_ES[m - 1]} de ${y}`,
+      heading: item.heading,
+      orientation: item.orientation,
+      body: item.body
+    });
+    renderSpecial();
+  }, 350);
+}
+
+specialBtn.addEventListener('click', openSpecial);
+specialShade.addEventListener('click', closeSpecial);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSpecial(); });
+
+// arrastrar el panel hacia abajo para cerrarlo
+(function(){
+  let startY = null, dy = 0;
+  specialSheet.addEventListener('touchstart', e => {
+    if (specialSheet.scrollTop > 0) return;
+    startY = e.touches[0].clientY; dy = 0;
+    specialSheet.style.transition = 'none';
+  }, { passive: true });
+  specialSheet.addEventListener('touchmove', e => {
+    if (startY === null) return;
+    dy = Math.max(0, e.touches[0].clientY - startY);
+    specialSheet.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  specialSheet.addEventListener('touchend', () => {
+    if (startY === null) return;
+    specialSheet.style.transition = '';
+    if (dy > 90) closeSpecial(); else specialSheet.style.transform = '';
+    startY = null;
+  });
+})();
+
+renderSpecial();
 
 /* ---------------- Pantalla de carga ---------------- */
 function runLoader(){

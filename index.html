@@ -62,6 +62,11 @@
     <p class="subtitle">Una carta por cada cumpleaños</p>
   </header>
 
+  <button id="special-btn" class="special-btn" type="button" aria-label="Fechas especiales" aria-haspopup="dialog">
+    <span aria-hidden="true">💌</span>
+    <span class="special-dot" id="special-dot" hidden></span>
+  </button>
+
   <div class="mailbox" aria-label="Buzón de casilleros por año">
     <div class="slots-grid" id="slots-grid">
       <!-- los casilleros se generan por JS -->
@@ -70,6 +75,17 @@
 
   <p class="hint">Toca un casillero para ver la postal y la carta de ese cumpleaños</p>
 </main>
+
+<!-- Panel de fechas especiales -->
+<div id="special-wrap" class="special-wrap" aria-hidden="true">
+  <div class="special-shade" id="special-shade"></div>
+  <section class="special-sheet" id="special-sheet" role="dialog" aria-modal="true" aria-labelledby="special-title">
+    <div class="special-grab" aria-hidden="true"></div>
+    <h2 class="special-title" id="special-title">Fechas especiales</h2>
+    <p class="special-sub">Cartas que llegan en días señalados</p>
+    <div class="special-row" id="special-row"></div>
+  </section>
+</div>
 
 <!-- Aviso flotante para casilleros aún cerrados -->
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -161,6 +177,7 @@
 </section>
 
 <script src="js/letters-data.js"></script>
+<script src="js/special-data.js"></script>
 <script src="js/script.js"></script>
 </body>
 </html>
