@@ -791,9 +791,11 @@ function hideGate(){
   setTimeout(() => { gateEl.hidden = true; }, 500);
 }
 
+let petStarted=false;
 function startApp(){
   buildSlots();
   renderSpecial();
+  if (!petStarted && window.Mascota){ petStarted=true; Mascota.init(); }
 }
 function handleBoot(r){
   if (r.ok){ hideGate(); startApp(); }

@@ -145,7 +145,7 @@
 
   <header class="mailbox-header">
     <p class="eyebrow">Estación postal de</p>
-    <h1 class="signature-title">Bei</h1>
+    <h1 class="signature-title" id="owner-name">Bei</h1>
     <p class="subtitle">Una carta por cada cumpleaños</p>
   </header>
 
@@ -165,7 +165,10 @@
   </div>
 
   <p class="hint">Toca un casillero para abrir lo que hay dentro</p>
+  <button id="pet-btn" class="pet-btn" type="button" aria-label="Tu compañero" hidden></button>
 </main>
+
+<div id="pet-wrap" class="pet-wrap" aria-hidden="true"></div>
 
 <!-- Panel de fechas especiales -->
 <div id="special-wrap" class="special-wrap" aria-hidden="true">
@@ -295,6 +298,8 @@
 <script src="js/config.js"></script>
 <script src="js/letters-data.js"></script>
 <script src="js/special-data.js"></script>
+<script src="js/mascota-svg.js"></script>
+<script src="js/mascota.js"></script>
 <script src="js/api.js"></script>
 <script src="js/sonido.js"></script>
 <script src="js/script.js"></script>
