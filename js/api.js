@@ -16,32 +16,31 @@ const Api = (function () {
 
   const url = p => (typeof API_BASE === 'string' ? API_BASE : '') + p;
 
-  function photoUrl(id) { return url('/api/photo/' + encodeURIComponent(id) + '?t=' + encodeURIComponent(token)); }
+  function photoUrl(id, pid) { return url('/api/photo/' + encodeURIComponent(id) + '/' + encodeURIComponent(pid) + '?t=' + encodeURIComponent(token)); }
+
+  let today = '';
 
   /* vuelca lo que manda el servidor en LETTERS y SPECIAL */
   function apply(data) {
+    if (!data || data.v !== 2) throw new Error('formato antiguo');
+    today = data.today || '';
     LETTERS.forEach(l => {
-      l.unlocked = false; l.body = []; l.heading = ''; delete l.theme; delete l.seal;
-      l.orientation = 'horizontal';
+      l.key = 'y' + l.year; l.unlocked = false; l.pieces = []; delete l.theme; delete l.seal;
     });
     Object.keys(photos).forEach(k => delete photos[k]);
-    (data.letters || []).forEach(d => {
+    (data.birthdays || []).forEach(d => {
       const l = LETTERS.find(x => x.year === d.year);
       if (!l) return;
-      Object.assign(l, {
-        unlocked: true, heading: d.heading || '', orientation: d.orientation || 'horizontal',
-        theme: d.theme, seal: d.seal, body: d.body || [],
-      });
-      if (d.photo) photos[d.year] = photoUrl(d.photo);
+      Object.assign(l, { unlocked: true, theme: d.theme, seal: d.seal, pieces: d.pieces || [] });
+      l.pieces.forEach(p => { if (p.photo) photos[l.key + '/' + p.pid] = photoUrl(l.key, p.pid); });
     });
     SPECIAL.length = 0;
     (data.special || []).forEach(s => {
       SPECIAL.push({
-        id: s.id, icon: s.icon || '💌', name: s.name, date: s.date, days: s.days,
-        heading: s.heading, theme: s.theme, seal: s.seal, orientation: s.orientation,
-        body: s.body || [],
+        id: s.id, key: s.id, icon: s.icon || '💌', name: s.name, date: s.date, days: s.days, occasion: s.occasion || 'otras',
+        unlocked: !!s.unlocked, ready: !!s.ready, theme: s.theme, seal: s.seal, pieces: s.pieces || [],
       });
-      if (s.photo) photos[s.id] = photoUrl(s.photo);
+      (s.pieces || []).forEach(p => { if (p.photo) photos[s.id + '/' + p.pid] = photoUrl(s.id, p.pid); });
     });
   }
 
@@ -58,8 +57,8 @@ const Api = (function () {
     if (res.status === 401) { token = ''; ls.del(TOKEN_KEY); return { needsCode: true }; }
     if (!res.ok) return { error: 'server' };
     const data = await res.json();
+    try { apply(data); } catch (e) { return { error: 'server' }; }
     ls.set(CACHE_KEY, JSON.stringify(data));
-    apply(data);
     return { ok: true };
   }
 
@@ -81,5 +80,5 @@ const Api = (function () {
     return load();
   }
 
-  return { boot, login, load, photo: key => photos[key] || null };
+  return { boot, login, load, photo: (key, pid) => photos[key + '/' + pid] || null, today: () => today };
 })();

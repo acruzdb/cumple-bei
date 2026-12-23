@@ -26,11 +26,13 @@ check('login con el código de Bei', login.status === 200);
 if (login.status === 200) {
   const { token } = await login.json();
   const data = await (await req('/api/data', { headers: { Authorization: 'Bearer ' + token } })).json();
-  const y26 = (data.letters || []).find(l => l.year === 2026);
-  check('carta 2026 disponible', !!y26 && y26.body.length > 0, y26 ? `(${y26.body.length} párrafos)` : '');
-  if (y26) {
-    check('con foto asignada', !!y26.photo);
-    const ph = await req('/api/photo/' + y26.photo + '?t=' + token);
+  const y26 = (data.birthdays || []).find(l => l.year === 2026);
+  const cart = y26 && y26.pieces.find(p => p.type === 'carta');
+  const post = y26 && y26.pieces.find(p => p.type === 'postal' && p.photo);
+  check('carta 2026 disponible', !!cart && cart.body.length > 0, cart ? `(${cart.body.length} párrafos)` : '');
+  check('postal 2026 con foto asignada', !!post);
+  if (post) {
+    const ph = await req('/api/photo/y2026/' + post.pid + '?t=' + token);
     check('foto se descarga', ph.status === 200 && ph.headers.get('content-type') === 'image/jpeg', `(${Math.round((await ph.arrayBuffer()).byteLength / 1024)} KB)`);
   }
   check('el servidor dice la fecha de hoy', /^\d{4}-\d{2}-\d{2}$/.test(data.today || ''), `(${data.today})`);

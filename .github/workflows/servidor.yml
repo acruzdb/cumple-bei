@@ -25,7 +25,9 @@ jobs:
 
       - name: Probar el servidor
         working-directory: worker
-        run: node --test test/api.test.mjs
+        run: |
+          node scripts/build-admin.mjs --check
+          node --test test/api.test.mjs
 
       - name: Preparar recursos en Cloudflare
         working-directory: worker

@@ -14,7 +14,8 @@ cumple-bei/
 ├── js/letters-data.js               ← solo la estructura de casilleros (22–100)
 └── worker/                          ← el servidor (Cloudflare Workers, plan gratuito)
     ├── src/index.js                 ← API: código de Bei, comprobación de fecha, fotos
-    ├── src/admin.js                 ← panel de administración (/admin)
+    ├── admin/index.html             ← panel de administración (se edita aquí)
+    ├── src/admin.js                 ← el mismo panel, generado (node worker/scripts/build-admin.mjs)
     ├── schema.sql                   ← base de datos D1
     ├── scripts/                     ← preparación en Cloudflare y migración
     └── test/                        ← pruebas del servidor
@@ -25,7 +26,10 @@ cumple-bei/
 - **La fecha se comprueba en el servidor** (hora de Madrid): una carta futura no
   viaja al navegador, ni su texto ni su foto, aunque alguien toque el reloj del móvil.
 - **Tú escribes las cartas en `https://<servidor>/admin`** (contraseña
-  `ADMIN_PASSWORD`): texto, fecha, tema, sello y foto (se reduce sola antes de subirla).
+  `ADMIN_PASSWORD`): cada cumpleaños o fecha especial es una lista de **piezas**
+  (de 0 a varias postales con foto y una o más cartas), con su papel, su sello, su
+  fecha y su estado (borrador o programada). Las fotos se reducen solas antes de subirlas.
+- **Los borradores no existen para Bei**: ni se listan ni viajan al navegador.
 - Datos: D1 (texto y fechas) y KV (fotos). Todo dentro del plan gratuito.
 
 ## Despliegue

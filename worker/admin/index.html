@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#fff4e6">
+<title>Panel de Bei</title>
+<style>
+:root{--bg:#fff4e6;--card:#fffdf8;--ink:#3a2412;--mut:#8a6a4c;--or:#e2711d;--or2:#c85a0d;--line:#ecd6bb;--ok:#2f7d4f;--bad:#b3261e;--soft:#f3e4cf}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding-top:env(safe-area-inset-top)}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+.btn{appearance:none;border:0;border-radius:14px;padding:13px 18px;font-weight:650;background:var(--or);color:#fff}
+.btn.sec{background:#fff;color:var(--or2);border:1.5px solid var(--line)}
+.btn.bad{background:#fff;color:var(--bad);border:1.5px solid #f0c7c3}
+.btn.sm{padding:9px 13px;border-radius:11px;font-size:14px}
+.btn:disabled{opacity:.5}
+.btn.wide{width:100%}
+/* ---- entrada ---- */
+#login{max-width:380px;margin:14vh auto;padding:0 22px;text-align:center}
+#login h1{font-size:26px;margin:0 0 6px}
+.hint{font-size:13px;color:var(--mut);margin:4px 0}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px}
+input:focus,select:focus,textarea:focus{outline:2px solid #f6c697;border-color:var(--or)}
+textarea{resize:vertical;line-height:1.5}
+label{display:block;font-size:12.5px;font-weight:700;letter-spacing:.03em;color:var(--mut);margin:16px 0 6px}
+/* ---- pantallas principales ---- */
+#app{max-width:640px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:10px;padding:14px 2px 10px}
+.top .who{flex:1}
+.top small{display:block;color:var(--mut);font-size:14px}
+.top h1{margin:0;font-size:27px;line-height:1.1}
+.top .logo{width:46px;height:46px;border-radius:50%;background:#ffe3bf;display:grid;place-items:center;font-size:22px}
+h3.sec{font-size:12.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:20px 2px 8px}
+.next{border-radius:22px;padding:16px 16px 14px;color:#fff;background:linear-gradient(150deg,#f59a45,#dd650f 60%,#c1520c);box-shadow:0 8px 20px rgba(200,90,13,.28)}
+.next .k{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.9;font-weight:700}
+.next .row1{display:flex;gap:12px;align-items:center;margin:8px 0 12px}
+.next .big{width:54px;height:54px;border-radius:14px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:30px;font-weight:800;flex:none}
+.next .nm{font-size:23px;font-weight:800;line-height:1.1}
+.next .dt{opacity:.92;font-size:14px}
+.next .chips{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:5px 11px;font-size:13px;font-weight:600;background:#fff;color:var(--ink)}
+.pill.ok{color:var(--ok)}.pill.no{color:var(--bad)}
+.next .go{margin-left:auto;background:#fff;color:var(--or2);border:0;border-radius:12px;padding:10px 16px;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}
+.stat{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:11px 12px}
+.stat b{font-size:26px;line-height:1;color:var(--or2)}.stat b i{font-style:normal;font-size:15px;color:var(--mut);font-weight:600}
+.stat span{display:block;font-size:12.5px;color:var(--mut);margin-top:4px;line-height:1.2}
+.item{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:11px 13px;margin:8px 0}
+.item .ic{width:46px;height:46px;border-radius:13px;background:#ffe9cf;display:grid;place-items:center;font-weight:800;color:var(--or2);font-size:17px;flex:none}
+.item .ic.em{font-size:24px}
+.item .tx{flex:1;min-width:0}
+.item .t{font-weight:700;line-height:1.2}
+.item .s{font-size:13px;color:var(--mut)}
+.chip{flex:none;border-radius:99px;padding:3px 10px;font-size:12.5px;font-weight:650;background:var(--soft);color:var(--mut);white-space:nowrap}
+.chip.ok{background:#dff1e6;color:var(--ok)}.chip.bad{background:#fde7d3;color:var(--or2)}
+.empty{padding:26px 10px;text-align:center;color:var(--mut)}
+.bar{display:flex;gap:10px;align-items:center;margin:4px 0 6px}
+.bar h2{margin:0;font-size:24px;flex:1}
+.folder{margin-top:14px}
+.folder h4{margin:0 2px 2px;font-size:15px;display:flex;gap:7px;align-items:center}
+#fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;border:0;background:linear-gradient(150deg,#f59a45,#d9600c);color:#fff;font-size:32px;line-height:1;box-shadow:0 8px 18px rgba(200,90,13,.4);z-index:8}
+nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;display:flex;justify-content:space-around;background:rgba(255,253,248,.96);backdrop-filter:blur(10px);border-top:1.5px solid var(--line);padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
+nav#tabs button{flex:1;border:0;background:none;padding:6px 0 2px;color:var(--mut);font-size:11.5px;font-weight:650;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav#tabs button span{font-size:22px;line-height:1}
+nav#tabs button.on{color:var(--or2)}
+/* ---- editor y revisión a pantalla completa ---- */
+.full{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.full.on{display:flex}
+.fh{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.fh .x{width:38px;height:38px;border-radius:50%;border:0;background:var(--soft);font-size:18px}
+.fh .tt{flex:1;text-align:center;min-width:0}
+.fh .tt b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fh .tt small{color:var(--mut);font-size:13px}
+.seg{display:flex;gap:4px;margin:2px 14px 6px;padding:4px;background:var(--soft);border-radius:14px}
+.seg button{flex:1;border:0;background:none;border-radius:11px;padding:9px 0;font-weight:650;color:var(--mut)}
+.seg button.on{background:#fff;color:var(--or2);box-shadow:0 1px 4px rgba(58,36,18,.18)}
+.fb{flex:1;overflow:auto;padding:4px 14px 24px;-webkit-overflow-scrolling:touch}
+.ff{display:flex;gap:10px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1.5px solid var(--line);background:rgba(255,253,248,.96)}
+.ff .btn{flex:1}
+.cap{font-size:12px;letter-spacing:.09em;font-weight:700;text-transform:uppercase;color:var(--mut);margin:14px 2px 8px}
+.pc{background:var(--card);border:1.5px solid var(--line);border-radius:16px;margin:9px 0;overflow:hidden}
+.pc.sel{border-color:var(--or);box-shadow:0 0 0 2px rgba(226,113,29,.18)}
+.pc .hd{display:flex;gap:11px;align-items:center;padding:10px 11px;width:100%;border:0;background:none;text-align:left}
+.th{width:62px;height:46px;border-radius:9px;background:#ffe9cf center/cover no-repeat;display:grid;place-items:center;font-size:22px;flex:none;border:1px solid var(--line)}
+.th.v{width:40px;height:54px}
+.pc .nm{font-weight:700;line-height:1.2}.pc .sm{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.pc .tx{flex:1;min-width:0}
+.pc .body{padding:2px 12px 13px;border-top:1px dashed var(--line)}
+.tools{display:flex;gap:7px;margin-top:12px}
+.tools .btn{flex:1}
+.add{display:flex;gap:10px;margin:10px 0}
+.add button{flex:1;border:2px dashed #e2c7a4;background:none;border-radius:14px;padding:13px 6px;color:var(--or2);font-weight:700}
+.add button:disabled{opacity:.4}
+.pv{border-radius:18px;padding:16px;background:linear-gradient(160deg,#f6e6c4,#ecd3a2);display:flex;gap:14px;align-items:center;min-height:130px}
+.pv .card{width:116px;flex:none;background:#fffaf0;padding:5px;border-radius:3px;box-shadow:0 6px 12px rgba(74,47,24,.35);transform:rotate(-3deg)}
+.pv .card div{aspect-ratio:3/2;background:#ffe3bf center/cover no-repeat;border-radius:2px}
+.pv .card.v{width:84px}.pv .card.v div{aspect-ratio:2/3}
+.pv .card p{margin:4px 2px 0;font-size:10px;line-height:1.2;color:#6b4a2b;white-space:pre-line}
+.pv .sheet{flex:1;border-radius:6px;padding:11px 12px;box-shadow:0 5px 12px rgba(74,47,24,.3);font-family:Georgia,"Times New Roman",serif;font-size:12.5px;line-height:1.4;max-height:190px;overflow:hidden;position:relative}
+.pv .sheet h5{margin:0 0 5px;font-size:15px;padding-bottom:4px;border-bottom:1px solid rgba(74,47,24,.2)}
+.pv .sheet p{margin:0 0 5px}
+.pv .sheet:after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,var(--paper))}
+.pv .note{flex:1;font-size:13px;color:#6b4a2b}
+.sw{display:flex;gap:12px;flex-wrap:wrap;margin:2px 2px 6px}
+.sw button{width:52px;height:52px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:22px;padding:0;background:#fff}
+.sw button.on{border-color:var(--or);box-shadow:0 0 0 3px rgba(226,113,29,.25)}
+.sw small{display:block;text-align:center;font-size:11px;color:var(--mut);margin-top:3px}
+.sw .w{display:flex;flex-direction:column;align-items:center}
+.sw .seal{background:radial-gradient(circle at 35% 30%,#d9482c,#8c2110);color:#ffd2c4;font-size:21px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.two>div{min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:49px;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.tg{display:flex;gap:4px;padding:3px;background:var(--soft);border-radius:11px}
+.tg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 0;font-weight:600;color:var(--mut)}
+.tg button.on{background:#fff;color:var(--or2);box-shadow:0 1px 3px rgba(58,36,18,.18)}
+.stt{display:flex;flex-direction:column;gap:8px}
+.stt button{display:flex;gap:11px;align-items:center;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px}
+.stt button.on{border-color:var(--or);box-shadow:0 0 0 2px rgba(226,113,29,.18)}
+.stt i{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none}
+.stt button.on i{border:6px solid var(--or)}
+.stt b{display:block}.stt small{color:var(--mut)}
+.ck{display:flex;gap:11px;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)}
+.ck .d{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:#dff1e6;color:var(--ok);flex:none}
+.ck .d.no{background:#fde7d3;color:var(--bad)}
+.ck b{flex:1}.ck span{color:var(--mut);font-size:14px;text-align:right}
+.when{margin-top:16px;border:2px dashed #e2c7a4;border-radius:16px;padding:13px;text-align:center;font-size:14.5px}
+.when.warn{border-color:#f0b0a8;background:#fff3f1}
+.rv{border-radius:20px;padding:14px;background:linear-gradient(160deg,#f6e6c4,#ecd3a2);display:flex;gap:12px;align-items:center}
+.rv .stack{width:120px;height:104px;position:relative;flex:none}
+.rv .stack i{position:absolute;width:74px;height:54px;background:#fffaf0 center/cover no-repeat;border:4px solid #fffaf0;border-radius:3px;box-shadow:0 4px 9px rgba(74,47,24,.4)}
+.rv .stack em{position:absolute;right:0;bottom:2px;width:70px;height:48px;background:#f1dcae;border-radius:4px;box-shadow:0 4px 9px rgba(74,47,24,.4);display:grid;place-items:center;font-style:normal;font-size:24px}
+.rv .t{flex:1;font-family:Georgia,serif;font-size:13px;line-height:1.35;max-height:104px;overflow:hidden;color:#4a2f18}
+.sheetbg{position:fixed;inset:0;z-index:40;background:rgba(58,36,18,.45);display:none;align-items:flex-end}
+.sheetbg.on{display:flex}
+.sheetbg .box{width:100%;max-width:640px;margin:0 auto;background:var(--bg);border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheetbg h3{margin:0 0 10px}
+.opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:13px;margin:8px 0}
+.opt .e{font-size:26px}.opt b{display:block}.opt small{color:var(--mut)}
+#msg{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#3a2412;color:#fff;padding:11px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:60;max-width:90vw;text-align:center}
+#msg.on{opacity:1}
+</style></head><body>
+
+<section id="login" hidden>
+  <h1>💌 Panel de Bei</h1>
+  <p class="hint">Entra con tu contraseña de administrador.</p>
+  <div style="height:12px"></div>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Contraseña">
+  <div style="height:12px"></div>
+  <button class="btn wide" id="go">Entrar</button>
+</section>
+
+<div id="app" hidden>
+  <section id="v-home"></section>
+  <section id="v-bday" hidden></section>
+  <section id="v-spec" hidden></section>
+  <section id="v-set" hidden></section>
+</div>
+<button id="fab" hidden aria-label="Añadir">+</button>
+<nav id="tabs" hidden>
+  <button data-t="home" class="on"><span>🏠</span>Inicio</button>
+  <button data-t="bday"><span>🎂</span>Cumpleaños</button>
+  <button data-t="spec"><span>💌</span>Especiales</button>
+  <button data-t="set"><span>⚙️</span>Ajustes</button>
+</nav>
+
+<!-- Editor -->
+<div class="full" id="editor">
+  <div class="fh"><button class="x" id="edX" aria-label="Cerrar">✕</button><div class="tt"><b id="edT"></b><small id="edS"></small></div><button class="btn sm" id="edSave">Guardar</button></div>
+  <div class="seg" id="edTabs"><button data-e="piezas">Piezas</button><button data-e="aspecto">Aspecto</button><button data-e="fecha">Fecha</button></div>
+  <div class="fb" id="edBody"></div>
+  <div class="ff"><button class="btn" id="edReview">Revisar y programar →</button></div>
+</div>
+
+<!-- Revisión -->
+<div class="full" id="review">
+  <div class="fh"><button class="x" id="rvX" aria-label="Atrás">‹</button><div class="tt"><b>Revisar</b><small id="rvS"></small></div><span style="width:38px"></span></div>
+  <div class="fb" id="rvBody"></div>
+  <div class="ff"><button class="btn sec" id="rvDraft">Borrador</button><button class="btn" id="rvGo">Programar</button></div>
+</div>
+
+<!-- Qué quieres añadir -->
+<div class="sheetbg" id="newSheet"><div class="box">
+  <h3>¿Qué quieres añadir?</h3>
+  <button class="opt" id="newB"><span class="e">🎂</span><span><b>Un cumpleaños</b><small>Una o varias postales y/o una carta, el 28 de agosto</small></span></button>
+  <button class="opt" id="newS"><span class="e">💌</span><span><b>Una fecha especial</b><small>Año Nuevo, San Valentín, un aniversario…</small></span></button>
+  <button class="btn sec wide" id="newX" style="margin-top:6px">Cancelar</button>
+</div></div>
+<!-- Elegir año -->
+<div class="sheetbg" id="yearSheet"><div class="box">
+  <h3>¿Qué cumpleaños?</h3>
+  <select id="yearSel"></select>
+  <div style="display:flex;gap:10px;margin-top:14px"><button class="btn sec" id="yearX" style="flex:1">Cancelar</button><button class="btn" id="yearGo" style="flex:1">Empezar</button></div>
+</div></div>
+
+<input type="file" id="file" accept="image/*" hidden>
+<div id="msg"></div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); };
+var MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+var THEMES = {
+  'cumple':      {n:'Crema',   bg:'#fbf3df', ac:'#a84e14'},
+  'ano-nuevo':   {n:'Dorado',  bg:'#fbf2d8', ac:'#8a5a0a'},
+  'san-valentin':{n:'Rosa',    bg:'#fdeee8', ac:'#a02e3c'},
+  'navidad':     {n:'Verde',   bg:'#faf3e3', ac:'#1f5a38'},
+  'aniversario': {n:'Malva',   bg:'#fbf0ea', ac:'#7a3a52'}
+};
+var SEALS = {corazon:'♥', estrella:'★', lazo:'🎀', copo:'❄', anillo:'◯'};
+var SEALN = {corazon:'Corazón', estrella:'Estrella', lazo:'Lazo', copo:'Copo', anillo:'Anillo'};
+var OCC = {
+  'ano-nuevo':   {n:'Año Nuevo',    i:'🎆', t:'ano-nuevo',    s:'estrella'},
+  'san-valentin':{n:'San Valentín', i:'💘', t:'san-valentin', s:'corazon'},
+  'aniversario': {n:'Aniversario',  i:'💍', t:'aniversario',  s:'anillo'},
+  'navidad':     {n:'Navidad',      i:'🎄', t:'navidad',      s:'copo'},
+  'otras':       {n:'Otra fecha',   i:'💌', t:'cumple',       s:'corazon'}
+};
+var POSTAL_DEFAULT = {cumple:'Feliz cumpleaños,\npreciosa','ano-nuevo':'Feliz año nuevo,\npreciosa','san-valentin':'Feliz San Valentín,\npreciosa',navidad:'Feliz Navidad,\npreciosa',aniversario:'Feliz aniversario,\npreciosa'};
+var pw = localStorage.getItem('adm-pw') || '';
+var letters = [], today = '', tab = 'home', ed = null, reviewing = false;
+
+/* ---------- utilidades ---------- */
+function toast(t){ var m=$('msg'); m.textContent=t; m.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(function(){m.classList.remove('on');},2800); }
+function api(path, opt){
+  opt = opt || {};
+  opt.headers = Object.assign({'Authorization':'Bearer '+pw}, opt.headers||{});
+  return fetch(path, opt).then(function(r){
+    if (r.status === 401){ localStorage.removeItem('adm-pw'); pw=''; showApp(false); throw new Error('Contraseña incorrecta'); }
+    return r.json().catch(function(){return {};}).then(function(j){ if(!r.ok) throw new Error(j.error||'Error'); return j; });
+  });
+}
+function showApp(on){ $('login').hidden = on; $('app').hidden = !on; $('tabs').hidden = !on; if(!on) $('fab').hidden = true; }
+function daysTo(d){ var a=d.split('-'), b=today.split('-'); return Math.round((Date.UTC(+a[0],a[1]-1,+a[2])-Date.UTC(+b[0],b[1]-1,+b[2]))/86400000); }
+function fmt(d){ var a=d.split('-'); return (+a[2])+' '+MONTHS[a[1]-1]+' '+a[0]; }
+function inDays(n){ return n<=0 ? (n===0?'hoy':'ya pasó') : n===1 ? 'mañana' : 'en '+n+' días'; }
+function pid(){ var s=''; while(s.length<8) s+=Math.random().toString(36).slice(2); return s.slice(0,8); }
+function slug(s){ return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,34); }
+function words(arr){ return arr.join(' ').split(/\s+/).filter(Boolean).length; }
+function lines(t){ return String(t).split('\n').map(function(s){return s.replace(/\s+$/,'');}).filter(function(s){return s.trim().length;}); }
+function isB(it){ return it.kind==='birthday'; }
+function title(it){ return isB(it) ? 'Cumpleaños '+(it.year-2004) : it.name; }
+
+/* ---------- estado de una carta ---------- */
+function problems(it){
+  var out=[]; if(!it.pieces.length) out.push('Sin piezas');
+  it.pieces.forEach(function(p){ if(!p.complete) out.push(p.type==='carta'?'Sin texto':'Falta la foto'); });
+  return out;
+}
+function stateOf(it){
+  var pr=problems(it), n=daysTo(it.date);
+  if(it.status==='draft') return {t:'Borrador',c:''};
+  if(pr.length) return {t:pr[0],c:'bad'};
+  return n<=0 ? {t:'Abierta',c:'ok'} : {t:'Programada',c:'ok'};
+}
+function piecesText(it){
+  var po=it.pieces.filter(function(p){return p.type==='postal';}).length, ca=it.pieces.length-po, a=[];
+  if(po) a.push(po+(po===1?' postal':' postales')); if(ca) a.push(ca+(ca===1?' carta':' cartas'));
+  return a.join(' · ') || 'Sin piezas';
+}
+function iconOf(it){ return isB(it) ? '<div class="ic">'+(it.year-2004)+'</div>' : '<div class="ic em">'+esc(it.icon||'💌')+'</div>'; }
+function itemRow(it){
+  var st=stateOf(it), n=daysTo(it.date);
+  return '<button class="item" data-open="'+esc(it.id)+'">'+iconOf(it)+'<span class="tx"><div class="t">'+esc(title(it))+'</div><div class="s">'+fmt(it.date)+' · '+piecesText(it)+(n>0?' · '+inDays(n):'')+'</div></span><span class="chip '+st.c+'">'+esc(st.t)+'</span></button>';
+}
+
+/* ---------- pantallas ---------- */
+function load(){
+  return api('/api/admin/letters').then(function(r){ letters=r.letters; today=r.today; showApp(true); render(); });
+}
+function render(){
+  ['home','bday','spec','set'].forEach(function(t){ $('v-'+t).hidden = t!==tab; });
+  document.querySelectorAll('#tabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.t===tab); });
+  $('fab').hidden = !(tab==='home'||tab==='bday'||tab==='spec');
+  if(tab==='home') renderHome(); else if(tab==='bday') renderBday(); else if(tab==='spec') renderSpec(); else renderSet();
+}
+function bindOpen(root){
+  root.querySelectorAll('[data-open]').forEach(function(b){ b.onclick=function(){ openEditor(letters.find(function(x){return x.id===b.dataset.open;})); }; });
+}
+function renderHome(){
+  var up = letters.filter(function(x){return x.date>=today;}).sort(function(a,b){return a.date<b.date?-1:1;})[0];
+  var h='<div class="top"><div class="who"><small>Hola 👋</small><h1>Cartas de Bei</h1></div><div class="logo">💌</div></div>';
+  if(up){
+    var pr=problems(up), n=daysTo(up.date), chips='';
+    var ca=up.pieces.filter(function(p){return p.type==='carta';}), po=up.pieces.filter(function(p){return p.type==='postal';});
+    ca.forEach(function(p){ chips+= p.complete ? '<span class="pill ok">✓ Texto</span>' : '<span class="pill no">✕ Sin texto</span>'; });
+    if(po.length){ var okp=po.filter(function(p){return p.complete;}).length; chips+= okp===po.length ? '<span class="pill ok">✓ '+(po.length===1?'Foto':po.length+' fotos')+'</span>' : '<span class="pill no">✕ Falta la foto</span>'; }
+    if(!up.pieces.length) chips='<span class="pill no">✕ Sin piezas</span>';
+    if(up.status==='draft') chips+='<span class="pill">Borrador</span>';
+    h+='<div class="next"><div class="k">Próxima en abrirse</div><div class="row1"><div class="big">'+(isB(up)?(up.year-2004):esc(up.icon||'💌'))+'</div><div><div class="nm">'+esc(title(up))+'</div><div class="dt">'+fmt(up.date)+' · '+inDays(n)+'</div></div></div><div class="chips">'+chips+'<button class="go" data-open="'+esc(up.id)+'">'+((pr.length||up.status==='draft')?'Completar':'Revisar')+'</button></div></div>';
+  } else {
+    h+='<div class="next"><div class="k">Próxima en abrirse</div><div class="row1"><div class="big">✨</div><div><div class="nm">Nada programado</div><div class="dt">Crea la siguiente carta con el botón +</div></div></div></div>';
+  }
+  var bw=letters.filter(function(x){return isB(x)&&x.pieces.some(function(p){return p.complete;});}).length;
+  var sp=letters.filter(function(x){return !isB(x)&&x.status==='published'&&x.date>=today;}).length;
+  var dr=letters.filter(function(x){return x.status==='draft';}).length;
+  h+='<div class="stats"><div class="stat"><b>'+bw+'<i>/79</i></b><span>Cumpleaños escritos</span></div><div class="stat"><b>'+sp+'</b><span>Especiales programadas</span></div><div class="stat"><b>'+dr+'</b><span>Borradores</span></div></div>';
+  var need=letters.filter(function(x){return x!==up && (x.status==='draft'||problems(x).length) && x.date>=today;}).sort(function(a,b){return a.date<b.date?-1:1;}).slice(0,6);
+  h+='<h3 class="sec">Necesita atención</h3>'+(need.length?need.map(itemRow).join(''):'<div class="empty">Todo en orden ✓</div>');
+  $('v-home').innerHTML=h; bindOpen($('v-home'));
+}
+function renderBday(){
+  var list=letters.filter(isB).sort(function(a,b){return a.year-b.year;});
+  var h='<div class="top"><div class="who"><h1>Cumpleaños</h1></div></div>';
+  h+= list.length ? list.map(itemRow).join('') : '<div class="empty">Todavía no has escrito ningún cumpleaños.<br>Pulsa + para empezar.</div>';
+  $('v-bday').innerHTML=h; bindOpen($('v-bday'));
+}
+function renderSpec(){
+  var list=letters.filter(function(x){return !isB(x);}).sort(function(a,b){return a.date<b.date?-1:1;});
+  var h='<div class="top"><div class="who"><h1>Especiales</h1></div></div>';
+  if(!list.length) h+='<div class="empty">Aún no hay fechas especiales.<br>Pulsa + para crear la primera.</div>';
+  Object.keys(OCC).forEach(function(oc){
+    var its=list.filter(function(x){return (x.occasion||'otras')===oc;}); if(!its.length) return;
+    h+='<div class="folder"><h4>'+OCC[oc].i+' '+OCC[oc].n+' <span class="hint">· '+its.length+'</span></h4>'+its.map(itemRow).join('')+'</div>';
+  });
+  $('v-spec').innerHTML=h; bindOpen($('v-spec'));
+}
+function renderSet(){
+  $('v-set').innerHTML='<div class="top"><div class="who"><h1>Ajustes</h1></div></div>'+
+   '<div class="item"><div class="ic em">📅</div><span class="tx"><div class="t">Hoy para el servidor</div><div class="s">'+fmt(today)+' (hora de Madrid)</div></span></div>'+
+   '<div class="item"><div class="ic em">🔑</div><span class="tx"><div class="t">Contraseñas</div><div class="s">Se cambian en GitHub, en los secretos del repositorio (ADMIN_PASSWORD y BEI_CODE).</div></span></div>'+
+   '<button class="btn sec wide" id="out" style="margin-top:14px">Cerrar sesión</button>';
+  $('out').onclick=function(){ localStorage.removeItem('adm-pw'); pw=''; showApp(false); $('login').hidden=false; };
+}
+
+/* ---------- nuevo ---------- */
+function sheet(id,on){ $(id).classList.toggle('on',on); }
+$('fab').onclick=function(){
+  if(tab==='bday') return pickYear();
+  if(tab==='spec') return newSpecial();
+  sheet('newSheet',true);
+};
+$('newX').onclick=function(){ sheet('newSheet',false); };
+$('newB').onclick=function(){ sheet('newSheet',false); pickYear(); };
+$('newS').onclick=function(){ sheet('newSheet',false); newSpecial(); };
+function pickYear(){
+  var have={}; letters.filter(isB).forEach(function(x){have[x.year]=1;});
+  var o=''; for(var y=2026;y<=2104;y++) if(!have[y]) o+='<option value="'+y+'">Cumpleaños '+(y-2004)+' · '+y+'</option>';
+  if(!o) return toast('Ya están todos los años');
+  $('yearSel').innerHTML=o; sheet('yearSheet',true);
+}
+$('yearX').onclick=function(){ sheet('yearSheet',false); };
+$('yearGo').onclick=function(){
+  var y=+$('yearSel').value; sheet('yearSheet',false);
+  openEditor({id:'y'+y,kind:'birthday',year:y,date:y+'-08-28',name:'',icon:'',occasion:'otras',theme:'cumple',seal:'corazon',status:'draft',pieces:[
+    {pid:pid(),type:'postal',title:'',text:'',orientation:'horizontal',body:[],photo:false},
+    {pid:pid(),type:'carta',title:'',text:'',orientation:'horizontal',body:[],photo:false}]}, true);
+};
+function newSpecial(){
+  var o=OCC['ano-nuevo'];
+  openEditor({id:'',kind:'special',year:null,date:'',name:'',icon:o.i,occasion:'ano-nuevo',theme:o.t,seal:o.s,status:'draft',pieces:[
+    {pid:pid(),type:'carta',title:'',text:'',orientation:'horizontal',body:[],photo:false}]}, true);
+}
+
+/* ---------- editor ---------- */
+function clone(it, isNew){
+  var c={id:it.id,kind:it.kind,year:it.year,date:it.date,name:it.name,icon:it.icon,occasion:it.occasion||'otras',theme:it.theme,seal:it.seal,status:it.status,isNew:!!isNew,dirty:!!isNew,tab:'piezas',sel:null,pieces:[]};
+  c.pieces=it.pieces.map(function(p){ return {pid:p.pid,type:p.type,title:p.title||'',text:p.text||'',orientation:p.orientation||'horizontal',
+    bodyText:(p.body||[]).join('\n\n'),photo:!!p.photo,blob:null,url:null,removed:false}; });
+  c.sel = c.pieces.length ? c.pieces[0].pid : null;
+  if(!isB(it) && isNew) c.tab='fecha';
+  return c;
+}
+function openEditor(it, isNew){
+  ed=clone(it,isNew); reviewing=false;
+  $('editor').classList.add('on'); drawEditor(); loadPhotos(ed);
+}
+function loadPhotos(e){
+  e.pieces.forEach(function(p){
+    if(p.type!=='postal'||!p.photo||p.blob||e.isNew) return;
+    fetch('/api/admin/photo/'+encodeURIComponent(e.id)+'/'+p.pid,{headers:{Authorization:'Bearer '+pw}}).then(function(r){ return r.ok?r.blob():null; }).then(function(b){
+      if(!b||ed!==e) return; p.blob=b; p.url=URL.createObjectURL(b); drawEditor(true);
+    }).catch(function(){});
+  });
+}
+function done(p){ return p.type==='carta' ? lines(p.bodyText).length>0 : (p.photo&&!p.removed)||!!p.blob; }
+function hasImg(p){ return !!p.url; }
+function pName(p){
+  var same=ed.pieces.filter(function(x){return x.type===p.type;});
+  return p.type==='carta' ? (same.length>1?'Carta '+(same.indexOf(p)+1):'Carta') : 'Postal '+(same.indexOf(p)+1);
+}
+function pSummary(p){
+  if(p.type==='carta'){ var l=lines(p.bodyText); return l.length? l.join(' ') : 'Sin texto'; }
+  return (p.orientation==='vertical'?'Vertical':'Horizontal')+(hasImg(p)||p.photo?'':' · sin foto')+(p.text?' · «'+p.text.replace(/\n/g,' ')+'»':'');
+}
+function setSub(){ $('edS').textContent=fmt(ed.date||today); }
+function drawEditor(keepScroll){
+  var fb=$('edBody'), sc=fb.scrollTop;
+  $('edT').textContent = isB(ed) ? 'Cumpleaños '+(ed.year-2004) : (ed.name||'Nueva fecha especial');
+  $('edS').textContent = ed.date ? fmt(ed.date) : 'Elige la fecha';
+  document.querySelectorAll('#edTabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.e===ed.tab); });
+  if(ed.tab==='piezas') drawPieces(fb); else if(ed.tab==='aspecto') drawAspect(fb); else drawFecha(fb);
+  if(keepScroll) fb.scrollTop=sc; else fb.scrollTop=0;
+}
+$('edTabs').onclick=function(e){ var b=e.target.closest('button[data-e]'); if(b){ ed.tab=b.dataset.e; drawEditor(); } };
+
+function drawPieces(fb){
+  var h='<div class="cap">Lo que recibe Bei, en orden</div>';
+  ed.pieces.forEach(function(p,i){
+    var sel=p.pid===ed.sel, th;
+    if(p.type==='postal') th='<div class="th'+(p.orientation==='vertical'?' v':'')+'" style="'+(hasImg(p)?"background-image:url('"+p.url+"')":'')+'">'+(hasImg(p)?'':'🖼')+'</div>';
+    else th='<div class="th">✉️</div>';
+    h+='<div class="pc'+(sel?' sel':'')+'" data-p="'+p.pid+'"><button class="hd" data-sel="'+p.pid+'">'+th+'<span class="tx"><span class="nm">'+pName(p)+'</span><span class="sm">'+esc(pSummary(p))+'</span></span><span class="chip '+(done(p)?'ok':'bad')+'">'+(done(p)?(p.type==='carta'?'Escrita':'Con foto'):(p.type==='carta'?'Sin texto':'Sin foto'))+'</span></button>';
+    if(sel){
+      h+='<div class="body">';
+      if(p.type==='postal'){
+        h+='<label>Foto</label><div style="display:flex;gap:9px"><button class="btn sec sm" data-pick="'+p.pid+'" style="flex:1">'+(hasImg(p)||p.photo?'Cambiar foto':'Elegir foto')+'</button>'+((hasImg(p)||p.photo)?'<button class="btn bad sm" data-rmphoto="'+p.pid+'">Quitar</button>':'')+'</div><div class="hint" id="picInfo">'+(p.blob&&p.info?esc(p.info):'La foto se reduce sola para que cargue rápido.')+'</div>'+
+         '<label>Formato</label><div class="tg" data-ori="'+p.pid+'"><button data-o="horizontal" class="'+(p.orientation==='horizontal'?'on':'')+'">Horizontal</button><button data-o="vertical" class="'+(p.orientation==='vertical'?'on':'')+'">Vertical</button></div>'+
+         '<label>Mensaje por detrás</label><textarea rows="3" maxlength="300" data-text="'+p.pid+'" placeholder="'+esc((POSTAL_DEFAULT[ed.theme]||POSTAL_DEFAULT.cumple).replace(/\n/g,' '))+'">'+esc(p.text)+'</textarea><div class="hint">Si lo dejas vacío, sale el saludo de siempre.</div>';
+      } else {
+        h+='<label>Título (opcional)</label><input maxlength="120" data-title="'+p.pid+'" value="'+esc(p.title)+'" placeholder="'+(isB(ed)?(ed.year-2004)+' años':esc(ed.name))+'">'+
+         '<label>Texto de la carta</label><textarea rows="12" data-body="'+p.pid+'" placeholder="Escribe aquí…">'+esc(p.bodyText)+'</textarea><div class="hint" id="wc"></div>';
+      }
+      h+='<div class="tools"><button class="btn sec sm" data-up="'+p.pid+'" '+(i===0?'disabled':'')+'>↑ Subir</button><button class="btn sec sm" data-down="'+p.pid+'" '+(i===ed.pieces.length-1?'disabled':'')+'>↓ Bajar</button><button class="btn bad sm" data-del="'+p.pid+'">Quitar</button></div></div>';
+    }
+    h+='</div>';
+  });
+  var po=ed.pieces.filter(function(x){return x.type==='postal';}).length, ca=ed.pieces.length-po;
+  h+='<div class="add"><button data-add="postal" '+(ed.pieces.length>=10?'disabled':'')+'>+ Postal</button><button data-add="carta" '+((ca>=3||ed.pieces.length>=10)?'disabled':'')+'>+ Carta'+(ca>=3?' (máx.)':'')+'</button></div>';
+  h+='<div class="cap">Vista previa</div><div id="pv"></div>';
+  fb.innerHTML=h; bindPieces(fb); drawPreview(); updWc();
+}
+function sel(pidv){ return ed.pieces.find(function(p){return p.pid===pidv;}); }
+function bindPieces(fb){
+  fb.querySelectorAll('[data-sel]').forEach(function(b){ b.onclick=function(){ ed.sel = ed.sel===b.dataset.sel ? null : b.dataset.sel; drawEditor(true); }; });
+  fb.querySelectorAll('[data-pick]').forEach(function(b){ b.onclick=function(){ ed.pickFor=b.dataset.pick; $('file').click(); }; });
+  fb.querySelectorAll('[data-rmphoto]').forEach(function(b){ b.onclick=function(){ var p=sel(b.dataset.rmphoto); p.blob=null; p.url=null; p.removed=true; p.photo=false; ed.dirty=true; drawEditor(true); }; });
+  fb.querySelectorAll('[data-ori]').forEach(function(g){ g.onclick=function(e){ var b=e.target.closest('button[data-o]'); if(!b) return; sel(g.dataset.ori).orientation=b.dataset.o; ed.dirty=true; drawEditor(true); }; });
+  fb.querySelectorAll('[data-text]').forEach(function(t){ t.oninput=function(){ sel(t.dataset.text).text=t.value; ed.dirty=true; drawPreview(); }; });
+  fb.querySelectorAll('[data-title]').forEach(function(t){ t.oninput=function(){ sel(t.dataset.title).title=t.value; ed.dirty=true; drawPreview(); }; });
+  fb.querySelectorAll('[data-body]').forEach(function(t){ t.oninput=function(){ sel(t.dataset.body).bodyText=t.value; ed.dirty=true; drawPreview(); updWc(); }; });
+  fb.querySelectorAll('[data-up]').forEach(function(b){ b.onclick=function(){ move(b.dataset.up,-1); }; });
+  fb.querySelectorAll('[data-down]').forEach(function(b){ b.onclick=function(){ move(b.dataset.down,1); }; });
+  fb.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){
+    var p=sel(b.dataset.del); if(!confirm('¿Quitar '+pName(p).toLowerCase()+'? '+(p.type==='postal'?'Su foto se borrará al guardar.':'Se perderá su texto.'))) return;
+    ed.pieces=ed.pieces.filter(function(x){return x!==p;}); if(ed.sel===p.pid) ed.sel=null; ed.dirty=true; drawEditor(true); }; });
+  fb.querySelectorAll('[data-add]').forEach(function(b){ b.onclick=function(){
+    var p={pid:pid(),type:b.dataset.add,title:'',text:'',orientation:'horizontal',bodyText:'',photo:false,blob:null,url:null,removed:false};
+    ed.pieces.push(p); ed.sel=p.pid; ed.dirty=true; drawEditor(); }; });
+}
+function move(id,d){ var i=ed.pieces.findIndex(function(p){return p.pid===id;}), j=i+d; if(j<0||j>=ed.pieces.length) return;
+  var t=ed.pieces[i]; ed.pieces[i]=ed.pieces[j]; ed.pieces[j]=t; ed.dirty=true; drawEditor(true); }
+function updWc(){ var w=$('wc'), p=ed.sel&&sel(ed.sel); if(w&&p) w.textContent=words(lines(p.bodyText))+' palabras · cada línea es un párrafo'; }
+
+function paperStyle(){ var t=THEMES[ed.theme]||THEMES.cumple; return '--paper:'+t.bg+';background:'+t.bg+';color:#3a2412'; }
+function drawPreview(){
+  var box=$('pv'); if(!box) return;
+  var p=(ed.sel&&sel(ed.sel)) || ed.pieces[0];
+  if(!p){ box.innerHTML='<div class="pv"><div class="note">Añade una postal o una carta para ver cómo queda.</div></div>'; return; }
+  var t=THEMES[ed.theme]||THEMES.cumple;
+  if(p.type==='postal'){
+    box.innerHTML='<div class="pv"><div class="card'+(p.orientation==='vertical'?' v':'')+'"><div style="'+(hasImg(p)?"background-image:url('"+p.url+"')":'')+'"></div><p>'+esc(p.text||POSTAL_DEFAULT[ed.theme]||POSTAL_DEFAULT.cumple)+'</p></div><div class="note">Así se verá la postal en el móvil de Bei. Al tocarla, se da la vuelta y enseña el mensaje.</div></div>';
+  } else {
+    var ls=lines(p.bodyText).slice(0,4).map(function(x){return '<p>'+esc(x)+'</p>';}).join('')||'<p style="opacity:.55">Aquí irá tu texto…</p>';
+    box.innerHTML='<div class="pv"><div class="sheet" style="'+paperStyle()+'"><h5 style="color:'+t.ac+'">'+esc(p.title||(isB(ed)?(ed.year-2004)+' años':ed.name||'Título'))+'</h5>'+ls+'</div></div>';
+  }
+}
+
+function drawAspect(fb){
+  var h='<div class="cap">Papel</div><div class="sw">';
+  Object.keys(THEMES).forEach(function(k){ h+='<div class="w"><button data-th="'+k+'" class="'+(ed.theme===k?'on':'')+'" style="background:'+THEMES[k].bg+'"><span style="color:'+THEMES[k].ac+';font-size:15px;font-weight:800">Aa</span></button><small>'+THEMES[k].n+'</small></div>'; });
+  h+='</div><div class="cap">Sello de cera</div><div class="sw">';
+  Object.keys(SEALS).forEach(function(k){ h+='<div class="w"><button data-se="'+k+'" class="seal '+(ed.seal===k?'on':'')+'">'+SEALS[k]+'</button><small>'+SEALN[k]+'</small></div>'; });
+  h+='</div><div class="cap">Vista previa</div><div id="pv"></div>';
+  fb.innerHTML=h;
+  fb.querySelectorAll('[data-th]').forEach(function(b){ b.onclick=function(){ ed.theme=b.dataset.th; ed.dirty=true; drawEditor(true); }; });
+  fb.querySelectorAll('[data-se]').forEach(function(b){ b.onclick=function(){ ed.seal=b.dataset.se; ed.dirty=true; drawEditor(true); }; });
+  if(!ed.sel){ var c=ed.pieces.find(function(p){return p.type==='carta';}); if(c) ed.sel=c.pid; }
+  var pc=ed.pieces.find(function(p){return p.type==='carta';}); var keep=ed.sel; if(pc) ed.sel=pc.pid; drawPreview(); ed.sel=keep;
+}
+
+function drawFecha(fb){
+  var h='';
+  if(isB(ed)){
+    h+='<div class="cap">Cuándo se abre</div><div class="item" style="cursor:default"><div class="ic em">🎂</div><span class="tx"><div class="t">28 de agosto de '+ed.year+'</div><div class="s">El cumpleaños de Bei · fecha fija</div></span></div>';
+  } else {
+    h+='<div class="cap">Qué es</div><label style="margin-top:0">Ocasión</label><select id="fOcc">'+Object.keys(OCC).map(function(k){return '<option value="'+k+'"'+(ed.occasion===k?' selected':'')+'>'+OCC[k].i+' '+OCC[k].n+'</option>';}).join('')+'</select>'+
+     '<div class="two"><div><label>Nombre</label><input id="fName" maxlength="60" value="'+esc(ed.name)+'" placeholder="Año Nuevo 2028"></div><div><label>Icono</label><input id="fIcon" maxlength="8" value="'+esc(ed.icon)+'" placeholder="🎆"></div></div>'+
+     '<label>Fecha en que se abre</label><input id="fDate" type="date" value="'+esc(ed.date)+'">';
+  }
+  h+='<div class="cap">Estado</div><div class="stt"><button data-st="draft" class="'+(ed.status==='draft'?'on':'')+'"><i></i><span><b>Borrador</b><small>Bei no sabe nada de ella</small></span></button><button data-st="published" class="'+(ed.status==='published'?'on':'')+'"><i></i><span><b>Programada</b><small>'+(isB(ed)?'Se abre sola el 28 de agosto':'Aparece con cuenta atrás y se abre en su fecha')+'</small></span></button></div>';
+  if(!isB(ed) && !ed.isNew){
+    h+='<div class="cap">Más</div><button class="btn sec wide" id="fDup">⧉ Duplicar para el año siguiente</button><div style="height:10px"></div><button class="btn bad wide" id="fDel">Eliminar esta carta</button>';
+  } else if(isB(ed) && !ed.isNew){
+    h+='<div class="cap">Más</div><button class="btn bad wide" id="fDel">Eliminar este cumpleaños</button>';
+  }
+  fb.innerHTML=h;
+  var o=$('fOcc'); if(o) o.onchange=function(){ var k=o.value, d=OCC[k]; ed.occasion=k; ed.theme=d.t; ed.seal=d.s; if(!ed.name||Object.keys(OCC).some(function(x){return OCC[x].i===ed.icon;})) ed.icon=d.i; ed.dirty=true; drawEditor(true); };
+  if($('fName')) $('fName').oninput=function(){ ed.name=this.value; ed.dirty=true; $('edT').textContent=ed.name||'Nueva fecha especial'; };
+  if($('fIcon')) $('fIcon').oninput=function(){ ed.icon=this.value; ed.dirty=true; };
+  if($('fDate')) $('fDate').onchange=function(){ ed.date=this.value; ed.dirty=true; $('edS').textContent=ed.date?fmt(ed.date):'Elige la fecha'; };
+  fb.querySelectorAll('[data-st]').forEach(function(b){ b.onclick=function(){ ed.status=b.dataset.st; ed.dirty=true; drawEditor(true); }; });
+  if($('fDel')) $('fDel').onclick=function(){
+    if(!confirm('¿Eliminar "'+(isB(ed)?'Cumpleaños '+(ed.year-2004):ed.name)+'" con todas sus fotos? No se puede deshacer.')) return;
+    api('/api/admin/letters/'+ed.id,{method:'DELETE'}).then(function(){ toast('Eliminada'); closeEditor(true); return load(); }).catch(function(e){ toast(e.message); });
+  };
+  if($('fDup')) $('fDup').onclick=duplicate;
+}
+
+/* fotos: se reducen en el móvil antes de subirlas */
+function resize(file){
+  return createImageBitmap(file,{imageOrientation:'from-image'}).then(function(bm){
+    var max=1600, s=Math.min(1,max/Math.max(bm.width,bm.height)), w=Math.round(bm.width*s), h=Math.round(bm.height*s);
+    var c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(bm,0,0,w,h);
+    return new Promise(function(res){ c.toBlob(function(b){ res({blob:b,w:w,h:h}); },'image/jpeg',0.86); });
+  });
+}
+$('file').onchange=function(){
+  var f=$('file').files[0], p=ed&&sel(ed.pickFor); $('file').value=''; if(!f||!p) return;
+  resize(f).then(function(r){
+    p.blob=r.blob; p.url=URL.createObjectURL(r.blob); p.removed=false; p.photo=true; p.orientation=r.h>r.w?'vertical':'horizontal';
+    p.info=r.w+'×'+r.h+' · '+Math.round(r.blob.size/1024)+' KB (reducida)'; ed.dirty=true; drawEditor(true);
+  }).catch(function(){ toast('No he podido leer esa foto'); });
+};
+
+/* ---------- guardar ---------- */
+function validate(forPublish){
+  if(!isB(ed)){
+    if(!ed.name.trim()) return 'Ponle un nombre a la carta (pestaña Fecha)';
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(ed.date)) return 'Elige la fecha en la que se abre (pestaña Fecha)';
+  }
+  return '';
+}
+function uniqueId(base){ var id=base, n=2; while(letters.some(function(x){return x.id===id;})) id=base+'-'+(n++); return id; }
+function save(status){
+  var err=validate(); if(err){ toast(err); ed.tab='fecha'; drawEditor(); return Promise.reject(new Error(err)); }
+  if(!ed.id) ed.id = uniqueId((slug(ed.name)||'carta') );
+  var e=ed;
+  var data={name:e.name,icon:e.icon,occasion:e.occasion,theme:e.theme,seal:e.seal,status:status||e.status,date:e.date,
+    pieces:e.pieces.map(function(p){ return {pid:p.pid,type:p.type,title:p.title,text:p.text,orientation:p.orientation,body:lines(p.bodyText)}; })};
+  return api('/api/admin/letters/'+e.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(){
+    return e.pieces.reduce(function(chain,p){
+      return chain.then(function(){
+        if(p.type!=='postal') return;
+        if(p.blob && !p.uploaded) return api('/api/admin/photo/'+e.id+'/'+p.pid,{method:'PUT',headers:{'Content-Type':'image/jpeg'},body:p.blob}).then(function(){ p.uploaded=true; p.photo=true; });
+        if(p.removed && p.hadPhoto!==false){ return api('/api/admin/photo/'+e.id+'/'+p.pid,{method:'DELETE'}).catch(function(){}).then(function(){ p.removed=false; }); }
+      });
+    },Promise.resolve());
+  }).then(function(){ e.status=data.status; e.isNew=false; e.dirty=false; e.pieces.forEach(function(p){ p.uploaded=false; if(p.blob) p.photo=true; }); return load(); });
+}
+$('edSave').onclick=function(){
+  var b=$('edSave'); b.disabled=true;
+  save().then(function(){ toast('Guardado ✓'); drawEditor(true); }).catch(function(e){ toast(e.message); }).then(function(){ b.disabled=false; });
+};
+function closeEditor(force){
+  if(!force && ed && ed.dirty && !confirm('Hay cambios sin guardar. ¿Salir igualmente?')) return;
+  $('editor').classList.remove('on'); $('review').classList.remove('on'); ed=null;
+}
+$('edX').onclick=function(){ closeEditor(); };
+
+/* ---------- duplicar ---------- */
+function duplicate(){
+  var e=ed, y=+e.date.slice(0,4)+1, nd=y+e.date.slice(4);
+  var name=/\b20\d\d\b/.test(e.name) ? e.name.replace(/\b20\d\d\b/,String(y)) : e.name+' '+y;
+  var copy={id:'',kind:'special',year:null,date:nd,name:name,icon:e.icon,occasion:e.occasion,theme:e.theme,seal:e.seal,status:'draft',pieces:[]};
+  var c=clone(copy,true); c.id=uniqueId(slug(name));
+  c.pieces=e.pieces.map(function(p){ return {pid:pid(),type:p.type,title:p.title,text:p.text,orientation:p.orientation,bodyText:p.bodyText,photo:!!(p.blob||p.photo),blob:p.blob||null,url:p.url||null,removed:false}; });
+  c.sel=c.pieces[0]&&c.pieces[0].pid; c.tab='fecha'; c.dirty=true;
+  var missing=c.pieces.some(function(p){return p.type==='postal'&&p.photo&&!p.blob;});
+  if(missing) toast('Espera a que carguen las fotos para copiarlas');
+  ed=c; drawEditor(); toast('Copia lista como borrador: revisa la fecha y el texto');
+}
+
+/* ---------- revisión ---------- */
+$('edReview').onclick=function(){
+  var err=validate(); if(err){ toast(err); ed.tab='fecha'; drawEditor(); return; }
+  drawReview(); $('review').classList.add('on');
+};
+$('rvX').onclick=function(){ $('review').classList.remove('on'); };
+function drawReview(){
+  var ca=ed.pieces.filter(function(p){return p.type==='carta';}), po=ed.pieces.filter(function(p){return p.type==='postal';});
+  var cOk=ca.filter(done).length, pOk=po.filter(done).length, n=daysTo(ed.date), t=THEMES[ed.theme]||THEMES.cumple;
+  var imgs=po.filter(hasImg).slice(0,3).map(function(p,i){ return '<i style="left:'+(i*14)+'px;top:'+(i*12)+'px;transform:rotate('+(-6+i*5)+'deg);background-image:url(\''+p.url+'\')"></i>'; }).join('');
+  var first=ca.filter(done)[0], txt=first?lines(first.bodyText).slice(0,3).map(esc).join('<br>'):'';
+  var wc=words(ca.reduce(function(a,p){return a.concat(lines(p.bodyText));},[]));
+  var rows='';
+  if(ca.length) rows+=ck(cOk===ca.length&&ca.length>0, ca.length===1?'Texto de la carta':'Textos de las cartas', cOk===ca.length? wc+' palabras':cOk+' de '+ca.length);
+  if(po.length) rows+=ck(pOk===po.length, po.length===1?'Foto de la postal':'Fotos de las postales', pOk+' de '+po.length);
+  if(!ed.pieces.length) rows+=ck(false,'Piezas','Ninguna');
+  rows+=ck(true,'Fecha', fmt(ed.date));
+  rows+=ck(true,'Aspecto', t.n+' · sello '+SEALN[ed.seal].toLowerCase());
+  var bad=!ed.pieces.length||cOk<ca.length||pOk<po.length;
+  var when= n>0 ? 'Se abrirá el <b>'+fmt(ed.date)+'</b><br>'+inDays(n)+' · hasta entonces nadie la ve' : '⚠️ La fecha <b>'+fmt(ed.date)+'</b> ya llegó: Bei la verá en cuanto la programes';
+  $('rvS').textContent=title(ed);
+  $('rvBody').innerHTML='<div class="rv"><div class="stack">'+imgs+(imgs?'':'')+(ca.length?'<em>✉️</em>':'')+'</div><div class="t" style="--paper:'+t.bg+'">'+(txt||'<span style="opacity:.6">Sin texto todavía</span>')+'</div></div><div style="margin-top:6px">'+rows+'</div>'+
+    (bad?'<div class="when warn">Las piezas incompletas <b>no se le enseñan</b> a Bei hasta que las termines.</div>':'')+'<div class="when'+(n>0?'':' warn')+'">'+when+'</div>';
+  $('rvGo').textContent = (!ed.isNew && ed.status==='published') ? 'Actualizar' : 'Programar';
+}
+function ck(ok,label,val){ return '<div class="ck"><span class="d'+(ok?'':' no')+'">'+(ok?'✓':'!')+'</span><b>'+label+'</b><span>'+esc(val)+'</span></div>'; }
+function finish(status,msg,btn){
+  btn.disabled=true;
+  save(status).then(function(){ toast(msg); closeEditor(true); render(); })
+  .catch(function(e){ toast(e.message); }).then(function(){ btn.disabled=false; });
+}
+$('rvDraft').onclick=function(){ finish('draft','Guardada como borrador',$('rvDraft')); };
+$('rvGo').onclick=function(){ finish('published', 'Programada ✓',$('rvGo')); };
+
+/* ---------- entrada y navegación ---------- */
+$('tabs').onclick=function(e){ var b=e.target.closest('button[data-t]'); if(b){ tab=b.dataset.t; render(); window.scrollTo(0,0); } };
+$('go').onclick=function(){
+  pw=$('pw').value; if(!pw) return;
+  localStorage.setItem('adm-pw',pw);
+  load().catch(function(e){ toast(e.message); $('login').hidden=false; });
+};
+$('pw').addEventListener('keydown',function(e){ if(e.key==='Enter') $('go').click(); });
+if(pw) load().catch(function(){ $('login').hidden=false; }); else $('login').hidden=false;
+})();
+</script></body></html>

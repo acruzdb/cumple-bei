@@ -10,6 +10,11 @@ const MONTHS_ES = [
 
 const mailboxView = document.getElementById('mailbox-view');
 const letterView  = document.getElementById('letter-view');
+const tableView   = document.getElementById('table-view');
+const tablePieces = document.getElementById('table-pieces');
+const tableTitle  = document.getElementById('table-title');
+const tableSub    = document.getElementById('table-sub');
+const tableBack   = document.getElementById('table-back');
 const slotsGrid   = document.getElementById('slots-grid');
 const toastEl     = document.getElementById('toast');
 const closeBtn    = document.getElementById('close-btn');
@@ -20,6 +25,7 @@ const postcardPhotoEl = document.getElementById('postcard-photo');
 const postcardFallback= document.getElementById('postcard-fallback');
 const postcardHintEl  = document.getElementById('postcard-hint');
 const postcardStampYearEl = document.getElementById('postcard-stamp-year');
+const postcardMsgEl   = document.getElementById('postcard-msg');
 
 const envelopeEl    = document.getElementById('envelope');
 const sealEl        = document.getElementById('seal');
@@ -32,11 +38,42 @@ const letterPostmarkEl = document.getElementById('letter-postmark');
 
 let toastTimer = null;
 let slotOpening = false;
-let currentReadKey = null;
+let current = null;   // { ctx, piece, backTo }
+let flowToken = 0;
 const STEP_FADE_MS = 500;
 
+/* ---------------- Utilidades ---------------- */
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const SHORT_MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const POSTAL_DEFAULT = {
+  'cumple': 'Feliz cumpleaños,\npreciosa', 'ano-nuevo': 'Feliz año nuevo,\npreciosa', 'san-valentin': 'Feliz San Valentín,\npreciosa',
+  'navidad': 'Feliz Navidad,\npreciosa', 'aniversario': 'Feliz aniversario,\npreciosa'
+};
+const pieceKey = (ctx, p) => `${ctx.key}:${p.pid}`;
+
+/* Un "contexto" describe una carta del buzón (cumpleaños o fecha especial) */
+function ctxOfBirthday(l){
+  return {
+    key: l.key, kind: 'birthday', title: `${l.age} años`, theme: l.theme || 'cumple', seal: l.seal || 'corazon',
+    dateParts: { d: BIRTHDAY_DAY, m: BIRTHDAY_MONTH, y: l.year }, stampText: String(l.year),
+    postmark: `28 de ${MONTHS_ES[7]} de ${l.year}`, legacy: l.key, pieces: l.pieces,
+  };
+}
+function ctxOfSpecial(item){
+  const [y, m, d] = item.date.split('-').map(Number);
+  return {
+    key: item.id, kind: 'special', title: item.name, theme: item.theme || 'cumple', seal: item.seal || 'corazon',
+    dateParts: { d, m, y }, stampText: `${String(d).padStart(2, '0')}·${String(m).padStart(2, '0')}`,
+    postmark: `${d} de ${MONTHS_ES[m - 1]} de ${y}`, legacy: 's-' + item.id, pieces: item.pieces,
+  };
+}
+
 /* ---------------- Construir los casilleros ---------------- */
+function piecesBadges(pieces){
+  return pieces.map(p => `<i class="pp pp-${p.type}"></i>`).join('');
+}
 function buildSlots(){
+  slotsGrid.innerHTML = '';
   const unlockedYears = LETTERS.filter(l => l.unlocked).map(l => l.year);
   const currentYear = unlockedYears.length ? Math.max(...unlockedYears) : null;
 
@@ -45,14 +82,19 @@ function buildSlots(){
   LETTERS.forEach((letter) => {
     const btn = document.createElement('button');
     btn.className = 'slot';
-    btn.dataset.key = 'y' + letter.year;
+    btn.dataset.key = letter.key;
     btn.type = 'button';
-    if (letter.unlocked) btn.classList.add('is-unlocked');
+    if (letter.unlocked){
+      btn.classList.add('is-unlocked');
+      btn.dataset.keys = letter.pieces.map(p => pieceKey(letter, p)).join(',');
+      btn.dataset.legacy = letter.key;
+    }
     if (letter.year === currentYear) btn.classList.add('is-current');
 
+    const n = letter.pieces.length;
     btn.setAttribute('aria-label',
       letter.unlocked
-        ? `Postal y carta del cumpleaños número ${letter.age} (${letter.year})`
+        ? `Cumpleaños número ${letter.age} (${letter.year}): ${n === 1 ? 'una pieza' : n + ' piezas'}`
         : `Casillero ${letter.year}, todavía sin abrir`
     );
 
@@ -64,6 +106,7 @@ function buildSlots(){
           <span class="plate-age">${letter.age}</span>
           <span class="plate-year">${letter.year}</span>
         </span>
+        ${letter.unlocked ? `<span class="plate-pieces">${piecesBadges(letter.pieces)}</span>` : ''}
         <span class="slot-led"></span>
         <span class="slot-knob"></span>
         <span class="read-stamp">LEÍDA</span>
@@ -72,7 +115,8 @@ function buildSlots(){
 
     if (letter.unlocked){
       const preview = btn.querySelector('.slot-preview');
-      resolvePhoto(letter.year).then(src => {
+      const firstPostal = letter.pieces.find(p => p.type === 'postal' && p.photo);
+      if (firstPostal) resolvePhoto(letter.key, firstPostal.pid).then(src => {
         if (src) preview.style.setProperty('--slot-photo', `url('${src}')`);
       });
     }
@@ -86,12 +130,13 @@ function buildSlots(){
   applyRead();
 }
 
-/* Precarga la foto de una carta (año o id) y devuelve su dirección, o null */
+/* Precarga la foto de una postal y devuelve su dirección, o null */
 const photoCache = {};
-function resolvePhoto(key){
-  if (!photoCache[key]){
-    photoCache[key] = new Promise(resolve => {
-      const u = Api.photo(key);
+function resolvePhoto(key, pid){
+  const id = key + '/' + pid;
+  if (!photoCache[id]){
+    photoCache[id] = new Promise(resolve => {
+      const u = Api.photo(key, pid);
       if (!u){ resolve(null); return; }
       const img = new Image();
       img.onload = () => resolve(u);
@@ -99,7 +144,7 @@ function resolvePhoto(key){
       img.src = u;
     });
   }
-  return photoCache[key];
+  return photoCache[id];
 }
 
 /* ---------------- Animación de aparición al hacer scroll ---------------- */
@@ -138,7 +183,7 @@ function onSlotClick(letter, btn){
   Sound.play('door');
   btn.classList.add('is-opening');           // la puerta se abre y la postal asoma
   setTimeout(() => {
-    openLetterFlow(letter);
+    openCollection(ctxOfBirthday(letter));
     setTimeout(() => { btn.classList.remove('is-opening'); slotOpening = false; }, 700);
   }, 1150);
 }
@@ -151,14 +196,55 @@ function showToast(msg){
   toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2600);
 }
 
-/* ---------------- Cargar la foto de la postal ---------------- */
-function loadPhoto(key){
-  postcardEl.classList.remove('photo-missing');
-  const u = Api.photo(key);
-  postcardPhotoEl.onerror = () => postcardEl.classList.add('photo-missing');
-  postcardPhotoEl.alt = `Foto de Bei, ${key}`;
-  if (!u){ postcardPhotoEl.removeAttribute('src'); postcardEl.classList.add('photo-missing'); return; }
-  postcardPhotoEl.src = u;
+/* ---------------- Vistas: buzón · mesa · carta ---------------- */
+function goTo(name){
+  mailboxView.classList.toggle('is-active', name === 'mailbox');
+  tableView.classList.toggle('is-active', name === 'table');
+  tableView.setAttribute('aria-hidden', String(name !== 'table'));
+  letterView.classList.toggle('is-active', name === 'letter');
+  letterView.setAttribute('aria-hidden', String(name !== 'letter'));
+  document.body.classList.toggle('in-letter', name === 'letter');
+  document.body.classList.toggle('in-table', name === 'table');
+}
+
+/* Una carta con una sola pieza se abre directa; con varias, se extienden sobre la mesa */
+function openCollection(ctx){
+  const pieces = ctx.pieces || [];
+  if (!pieces.length) return;
+  if (pieces.length === 1){ showPiece(ctx, pieces[0], 'mailbox'); return; }
+  showTable(ctx);
+}
+
+function showTable(ctx){
+  tableView.dataset.theme = ctx.theme;
+  tableTitle.textContent = ctx.title;
+  tableSub.textContent = ctx.postmark;
+  tablePieces.innerHTML = '';
+  ctx.pieces.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.key = pieceKey(ctx, p);
+    b.dataset.legacy = ctx.legacy;
+    const tilt = [-4, 3, -2, 4, -3, 2, -5, 3, -2, 4][i % 10];
+    b.style.setProperty('--tilt', tilt + 'deg');
+    b.style.setProperty('--i', i);
+    if (p.type === 'postal'){
+      b.className = 'tp tp-postal' + (p.orientation === 'vertical' ? ' is-vertical' : '');
+      b.setAttribute('aria-label', 'Postal');
+      b.innerHTML = '<span class="tp-photo"></span><span class="tp-label">Postal</span><span class="read-stamp">LEÍDA</span>';
+      resolvePhoto(ctx.key, p.pid).then(src => { if (src) b.querySelector('.tp-photo').style.backgroundImage = `url('${src}')`; });
+    } else {
+      b.className = 'tp tp-carta';
+      b.setAttribute('aria-label', 'Carta');
+      b.innerHTML = '<span class="tp-env"><i class="tp-flap"></i><i class="tp-seal"></i></span><span class="tp-label">Carta</span><span class="read-stamp">LEÍDA</span>';
+    }
+    b.addEventListener('click', () => { Sound.play('flip'); showPiece(ctx, p, 'table'); });
+    tablePieces.appendChild(b);
+  });
+  applyRead();
+  tableView.scrollTop = 0;
+  goTo('table');
+  tableBack.onclick = () => { goTo('mailbox'); };
 }
 
 /* ---------------- Estado de los pasos (postal → sobre → carta) ---------------- */
@@ -173,55 +259,56 @@ function resetFlow(){
   postcardEl.classList.remove('is-leaving');
   envelopeEl.classList.remove('is-open');
   letterPaperEl.classList.remove('is-active', 'unroll');
-  postcardHintEl.textContent = 'Toca la postal para darle la vuelta';
 }
 
-/* ---------------- Abrir el flujo completo para un año ---------------- */
-function openLetterFlow(letter){
+/* ---------------- Mostrar una pieza (postal o carta) ---------------- */
+function showPiece(ctx, piece, backTo){
+  flowToken++;
   resetFlow();
-  loadPhoto(letter.photoKey || letter.year);
-  postcardEl.classList.toggle('is-vertical', letter.orientation === 'vertical');
-  postcardStampYearEl.textContent = letter.stampText || letter.year;
-
-  // matasellos con la fecha real, tema de la ocasión y sello propio
-  const dp = letter.dateParts || { d: 28, m: 8, y: letter.year };
+  current = { ctx, piece, backTo };
+  letterView.dataset.theme = ctx.theme;
+  document.querySelectorAll('.seal-half use').forEach(u => u.setAttribute('href', '#wax-' + ctx.seal));
+  const dp = ctx.dateParts;
   document.getElementById('pm-d').textContent = dp.d;
   document.getElementById('pm-m').textContent = MONTHS_ES[dp.m - 1].slice(0, 3).toUpperCase();
   document.getElementById('pm-y').textContent = dp.y;
-  letterView.dataset.theme = letter.theme || 'cumple';
-  document.querySelectorAll('.seal-half use').forEach(u => u.setAttribute('href', '#wax-' + (letter.seal || 'corazon')));
-  currentReadKey = letter.readKey || ('y' + letter.year);
+  closeBtn.innerHTML = `<span aria-hidden="true">←</span> ${backTo === 'table' ? 'Volver a la mesa' : 'Volver al buzón'}`;
 
-  letterPostmarkEl.textContent = letter.postmark || `28 de ${MONTHS_ES[7]} de ${letter.year}`;
-  letterTitleEl.textContent = letter.heading || `${letter.age} años`;
-  letterBodyEl.innerHTML = letter.body.map(p => `<p>${p}</p>`).join('');
-
-  setStep(postcardEl);
-
-  mailboxView.classList.remove('is-active');
-  document.body.classList.add('in-letter');
-  letterView.classList.add('is-active');
-  letterView.setAttribute('aria-hidden', 'false');
-
-  sealEl.onclick = breakSeal;
+  if (piece.type === 'postal'){
+    postcardEl.classList.remove('photo-missing');
+    const u = Api.photo(ctx.key, piece.pid);
+    postcardPhotoEl.onerror = () => postcardEl.classList.add('photo-missing');
+    postcardPhotoEl.alt = 'Postal para Bei';
+    if (u) postcardPhotoEl.src = u; else { postcardPhotoEl.removeAttribute('src'); postcardEl.classList.add('photo-missing'); }
+    postcardEl.classList.toggle('is-vertical', piece.orientation === 'vertical');
+    postcardStampYearEl.textContent = ctx.stampText;
+    postcardMsgEl.innerHTML = esc(piece.text || POSTAL_DEFAULT[ctx.theme] || POSTAL_DEFAULT.cumple).replace(/\n/g, '<br>');
+    postcardHintEl.textContent = 'Toca la postal para darle la vuelta';
+    setStep(postcardEl);
+  } else {
+    letterPostmarkEl.textContent = ctx.postmark;
+    letterTitleEl.textContent = piece.title || ctx.title;
+    letterBodyEl.innerHTML = piece.body.map(p => `<p>${p}</p>`).join('');
+    setStep(envelopeEl);
+    sealEl.onclick = breakSeal;
+  }
+  goTo('letter');
 }
 
 /* ---------------- Interacción con la postal ---------------- */
 postcardFlipEl.addEventListener('click', () => {
+  if (!current || current.piece.type !== 'postal') return;
   if (postcardEl.classList.contains('is-leaving')) return;
 
   if (!postcardFlipEl.classList.contains('is-flipped')){
     Sound.play('flip');
     postcardFlipEl.classList.add('is-flipped');
-    postcardHintEl.textContent = 'Tócala de nuevo para ver la carta';
+    markRead(pieceKey(current.ctx, current.piece));
+    postcardHintEl.textContent = current.backTo === 'table' ? 'Tócala de nuevo para volver a la mesa' : 'Tócala de nuevo para volver al buzón';
     return;
   }
-
-  // segunda pulsación: transición sutil de la postal al sobre
   postcardEl.classList.add('is-leaving');
-  setTimeout(() => {
-    setStep(envelopeEl);
-  }, STEP_FADE_MS * 0.6);
+  setTimeout(closeFlow, STEP_FADE_MS * 0.6);
 });
 
 /* ---------------- Romper el sello ---------------- */
@@ -234,7 +321,7 @@ function breakSeal(){
     // medimos la hoja para que el rodillo recorra justo su altura al desenrollarse
     letterPaperEl.style.setProperty('--h', letterPaperEl.querySelector('.scroll-sheet').offsetHeight + 'px');
     Sound.play('paper');
-    markRead(currentReadKey);
+    markRead(pieceKey(current.ctx, current.piece));
     letterPaperEl.classList.add('unroll');
     setStep(letterPaperEl);
     letterScrollEl.scrollTop = 0;
@@ -242,14 +329,17 @@ function breakSeal(){
   }, 950);
 }
 
-/* ---------------- Volver al buzón ---------------- */
-closeBtn.addEventListener('click', () => {
-  letterView.classList.remove('is-active');
-  document.body.classList.remove('in-letter');
-  letterView.setAttribute('aria-hidden', 'true');
-  mailboxView.classList.add('is-active');
-  setTimeout(() => { applyRead(currentReadKey); }, 450);
-});
+/* ---------------- Volver (a la mesa o al buzón) ---------------- */
+function closeFlow(){
+  if (!current) return;
+  const { ctx, piece, backTo } = current;
+  const fresh = pieceKey(ctx, piece);
+  if (backTo === 'table'){ goTo('table'); } else { goTo('mailbox'); }
+  const tok = ++flowToken;
+  setTimeout(() => { applyRead(fresh); if (tok === flowToken) resetFlow(); }, 450);
+  if (backTo !== 'table') current = null;
+}
+closeBtn.addEventListener('click', closeFlow);
 
 /* ---------------- Cartas leídas ---------------- */
 const READ_KEY = 'bei-read';
@@ -265,12 +355,19 @@ function markRead(key){
   }
   return false;
 }
+/* Una pieza está leída si se marcó ella o la carta entera (marca de la versión anterior) */
+function elRead(el, list){
+  if (el.dataset.legacy && list.includes(el.dataset.legacy)) return true;
+  const keys = (el.dataset.keys || el.dataset.key || '').split(',').filter(Boolean);
+  return keys.length > 0 && keys.every(k => list.includes(k));
+}
 function applyRead(freshKey){
   const l = readList();
   document.querySelectorAll('[data-key]').forEach(el => {
-    const read = l.includes(el.dataset.key);
+    const read = elRead(el, l);
+    const was = el.classList.contains('is-read');
     el.classList.toggle('is-read', read);
-    if (read && freshKey && el.dataset.key === freshKey){
+    if (read && !was && freshKey && ((el.dataset.keys || el.dataset.key).split(',').includes(freshKey))){
       el.classList.add('stamp-new');
       setTimeout(() => el.classList.remove('stamp-new'), 1400);
     }
@@ -284,15 +381,29 @@ const specialWrap  = document.getElementById('special-wrap');
 const specialShade = document.getElementById('special-shade');
 const specialSheet = document.getElementById('special-sheet');
 const specialRow   = document.getElementById('special-row');
+const spNext       = document.getElementById('sp-next');
+const spCal        = document.getElementById('sp-cal');
+const spSeg        = document.getElementById('sp-seg');
 const SEEN_KEY = 'bei-special-seen';
+const OCC = {
+  'ano-nuevo':    { label: 'Año Nuevo',      icon: '🎆' },
+  'san-valentin': { label: 'San Valentín',   icon: '💘' },
+  'aniversario':  { label: 'Aniversarios',   icon: '💍' },
+  'navidad':      { label: 'Navidad',        icon: '🎄' },
+  'otras':        { label: 'Otras fechas',   icon: '✨' }
+};
+let spMode = 'folders';
+const spOpenFolders = new Set();
+let spFoldersInit = false;
+let calMonth = null;     // { y, m }
 
-function specialDate(item){
-  const [y, m, d] = item.date.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
 function formatDMY(item){
   const [y, m, d] = item.date.split('-');
   return `${d}-${m}-${y}`;
+}
+function prettyDate(item){
+  const [y, m, d] = item.date.split('-').map(Number);
+  return `${d} ${SHORT_MONTHS[m - 1]} ${y}`;
 }
 function daysUntil(item){
   // los días que faltan los calcula el servidor (hora de Madrid), no el móvil
@@ -309,45 +420,192 @@ function markSeen(id){
   }
 }
 function isNewSpecial(item){
-  return daysUntil(item) <= 0 && item.body && item.body.length && !seenList().includes(item.id);
+  return daysUntil(item) <= 0 && item.ready && !seenList().includes(item.id);
 }
 function countdownLabel(n){
   if (n <= 0) return 'Ábrela hoy';
   if (n === 1) return 'Mañana';
-  return `${n} días`;
+  return `en ${n} días`;
 }
+
+function specialStatus(item){
+  const n = daysUntil(item);
+  if (n > 0) return { cls: 'is-wait', text: `🔒 ${countdownLabel(n)}` };
+  if (!item.ready) return { cls: 'is-wait', text: 'Se está escribiendo' };
+  if (isNewSpecial(item)) return { cls: 'is-new', text: '¡Nueva!' };
+  return { cls: 'is-open', text: 'Abierta' };
+}
+
+function specialRowEl(item){
+  const st = specialStatus(item);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'sp-item ' + st.cls;
+  b.dataset.key = 's-' + item.id;
+  b.dataset.legacy = 's-' + item.id;
+  if (item.ready) b.dataset.keys = item.pieces.map(p => pieceKey(ctxOfSpecial(item), p)).join(',');
+  const [y, m, d] = item.date.split('-').map(Number);
+  b.setAttribute('aria-label', `${item.name}, ${d}-${m}-${y}. ${st.text}`);
+  b.innerHTML = `
+    <span class="sp-item-date"><b>${d}</b><i>${SHORT_MONTHS[m - 1]}</i></span>
+    <span class="sp-item-main"><span class="sp-item-name">${esc(item.name)}</span><span class="sp-item-year">${y}</span></span>
+    <span class="sp-chip">${st.text}</span>`;
+  b.addEventListener('click', () => onSpecialClick(item));
+  return b;
+}
+
+function renderNext(){
+  const locked = SPECIAL.filter(i => daysUntil(i) > 0).sort((a, b) => a.days - b.days)[0];
+  const fresh = SPECIAL.find(isNewSpecial);
+  const it = fresh || locked;
+  spNext.hidden = !it;
+  if (!it) return;
+  const n = daysUntil(it);
+  spNext.className = 'sp-next' + (fresh ? ' is-fresh' : '');
+  spNext.innerHTML = `
+    <span class="sp-next-ico">${esc(it.icon)}</span>
+    <span class="sp-next-txt"><small>${fresh ? 'Tienes una carta nueva' : 'La próxima en llegar'}</small><b>${esc(it.name)}</b><em>${prettyDate(it)}</em></span>
+    <span class="sp-next-cd">${fresh ? 'Ábrela' : (n === 1 ? 'Mañana' : `${n}<small>días</small>`)}</span>`;
+  spNext.onclick = () => onSpecialClick(it);
+}
+
+function renderFolders(){
+  specialRow.innerHTML = '';
+  if (!SPECIAL.length){
+    specialRow.innerHTML = '<p class="sp-empty">Aquí irán llegando cartas en días señalados 💌</p>';
+    return;
+  }
+  const next = SPECIAL.filter(i => daysUntil(i) > 0).sort((a, b) => a.days - b.days)[0];
+  if (!spFoldersInit){
+    spFoldersInit = true;
+    SPECIAL.filter(isNewSpecial).forEach(i => spOpenFolders.add(i.occasion));
+    if (next) spOpenFolders.add(next.occasion);
+    if (!spOpenFolders.size) spOpenFolders.add(SPECIAL[0].occasion);
+  }
+  // primero las carpetas con cartas nuevas y luego las que antes recibirán una
+  const rank = oc => {
+    const its = SPECIAL.filter(i => i.occasion === oc);
+    if (its.some(isNewSpecial)) return -1;
+    const waits = its.map(daysUntil).filter(n => n > 0);
+    return waits.length ? Math.min(...waits) : 99999;
+  };
+  Object.keys(OCC).sort((a, b) => rank(a) - rank(b)).forEach(oc => {
+    const items = SPECIAL.filter(i => i.occasion === oc).sort((a, b) => a.date.localeCompare(b.date));
+    if (!items.length) return;
+    const open = spOpenFolders.has(oc);
+    const nNew = items.filter(isNewSpecial).length;
+    const folder = document.createElement('section');
+    folder.className = 'sp-folder' + (open ? ' is-open' : '');
+    const head = document.createElement('button');
+    head.type = 'button'; head.className = 'sp-folder-head';
+    head.setAttribute('aria-expanded', String(open));
+    head.innerHTML = `
+      <span class="sp-folder-ico">${OCC[oc].icon}</span>
+      <span class="sp-folder-name">${OCC[oc].label}<small>${items.length === 1 ? '1 carta' : items.length + ' cartas'}${nNew ? ` · ${nNew} ${nNew === 1 ? 'nueva' : 'nuevas'}` : ''}</small></span>
+      ${nNew ? '<span class="sp-folder-dot"></span>' : ''}
+      <span class="sp-folder-chev" aria-hidden="true">›</span>`;
+    head.addEventListener('click', () => {
+      if (spOpenFolders.has(oc)) spOpenFolders.delete(oc); else spOpenFolders.add(oc);
+      renderFolders();
+    });
+    const list = document.createElement('div');
+    list.className = 'sp-folder-list';
+    items.forEach(i => list.appendChild(specialRowEl(i)));
+    folder.append(head, list);
+    specialRow.appendChild(folder);
+  });
+}
+
+/* ---- Calendario ---- */
+function todayParts(){
+  const t = Api.today() || new Date().toISOString().slice(0, 10);
+  const [y, m, d] = t.split('-').map(Number);
+  return { y, m, d };
+}
+function renderCalendar(){
+  const t = todayParts();
+  if (!calMonth) calMonth = { y: t.y, m: t.m };
+  const { y, m } = calMonth;
+  const first = new Date(y, m - 1, 1);
+  const offset = (first.getDay() + 6) % 7;           // lunes = 0
+  const days = new Date(y, m, 0).getDate();
+  const monthKey = `${y}-${String(m).padStart(2, '0')}`;
+  const inMonth = SPECIAL.filter(i => i.date.startsWith(monthKey));
+  const byDay = {};
+  inMonth.forEach(i => { (byDay[Number(i.date.slice(8))] = byDay[Number(i.date.slice(8))] || []).push(i); });
+  const bdayHere = m === BIRTHDAY_MONTH;
+
+  const stamps = SPECIAL.map(i => i.date.slice(0, 7)).concat([`${t.y}-${String(t.m).padStart(2, '0')}`]).sort();
+  const minKey = stamps[0], maxKey = stamps[stamps.length - 1];
+  const prevOk = monthKey > minKey, nextOk = monthKey < maxKey;
+
+  let cells = '';
+  for (let i = 0; i < offset; i++) cells += '<span class="cal-d is-void"></span>';
+  for (let d = 1; d <= days; d++){
+    const its = byDay[d] || [];
+    const isToday = t.y === y && t.m === m && t.d === d;
+    const isBday = bdayHere && d === BIRTHDAY_DAY;
+    let cls = 'cal-d' + (isToday ? ' is-today' : '') + (its.length ? ' has-item' : '') + (isBday ? ' is-bday' : '');
+    const first = its[0];
+    if (first){ const st = specialStatus(first); cls += ' ' + st.cls; }
+    const inner = `<b>${d}</b>${its.length ? `<i>${esc(its[0].icon)}</i>` : (isBday ? '<i>🎂</i>' : '')}`;
+    cells += (its.length || isBday)
+      ? `<button type="button" class="${cls}" data-day="${d}" aria-label="${d} de ${MONTHS_ES[m - 1]}${its.length ? ': ' + esc(its.map(x => x.name).join(', ')) : ': tu cumpleaños'}">${inner}</button>`
+      : `<span class="${cls}">${inner}</span>`;
+  }
+  spCal.innerHTML = `
+    <div class="cal-head">
+      <button type="button" class="cal-nav" data-nav="-1" aria-label="Mes anterior" ${prevOk ? '' : 'disabled'}>‹</button>
+      <span class="cal-title">${MONTHS_ES[m - 1]} ${y}</span>
+      <button type="button" class="cal-nav" data-nav="1" aria-label="Mes siguiente" ${nextOk ? '' : 'disabled'}>›</button>
+    </div>
+    <div class="cal-week"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+    <div class="cal-grid">${cells}</div>
+    <div class="cal-list" id="cal-list"></div>`;
+  const list = spCal.querySelector('#cal-list');
+  if (!inMonth.length) list.innerHTML = '<p class="sp-empty">Este mes no llega ninguna carta especial.</p>';
+  inMonth.sort((a, b) => a.date.localeCompare(b.date)).forEach(i => list.appendChild(specialRowEl(i)));
+  spCal.querySelectorAll('.cal-nav').forEach(b => b.addEventListener('click', () => {
+    let nm = m + Number(b.dataset.nav), ny = y;
+    if (nm < 1){ nm = 12; ny--; } else if (nm > 12){ nm = 1; ny++; }
+    calMonth = { y: ny, m: nm }; renderCalendar(); applyRead();
+  }));
+  spCal.querySelectorAll('.cal-d[data-day]').forEach(b => b.addEventListener('click', () => {
+    const its = byDay[Number(b.dataset.day)] || [];
+    if (!its.length){ showToast('¡Tu cumpleaños! 🎂'); return; }
+    if (its.length === 1) onSpecialClick(its[0]);
+  }));
+}
+
+function setSpMode(mode){
+  spMode = mode;
+  spSeg.querySelectorAll('button').forEach(b => {
+    const on = b.dataset.mode === mode;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  specialRow.hidden = mode !== 'folders';
+  spCal.hidden = mode !== 'calendar';
+  if (mode === 'calendar'){
+    const next = SPECIAL.filter(i => daysUntil(i) > 0).sort((a, b) => a.days - b.days)[0];
+    if (!calMonth && next) calMonth = { y: Number(next.date.slice(0, 4)), m: Number(next.date.slice(5, 7)) };
+    renderCalendar();
+  }
+  applyRead();
+}
+spSeg.addEventListener('click', e => {
+  const b = e.target.closest('button[data-mode]');
+  if (b) setSpMode(b.dataset.mode);
+});
 
 function renderSpecial(){
   const newCount = SPECIAL.filter(isNewSpecial).length;
   specialDot.hidden = newCount === 0;
   specialDot.textContent = newCount;
   specialBtn.classList.toggle('is-pulse', newCount > 0);
-
-  specialRow.innerHTML = '';
-  SPECIAL.forEach(item => {
-    const n = daysUntil(item);
-    const isNew = isNewSpecial(item);
-    const locked = n > 0;
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'sp' + (isNew ? ' is-today' : '') + (locked ? ' is-locked' : '');
-    card.dataset.key = 's-' + item.id;
-    const [y, m, d] = item.date.split('-');
-    card.setAttribute('aria-label', `${item.name}, ${d}-${m}-${y}. ` + (locked ? `Faltan ${n} días` : 'Disponible'));
-    card.innerHTML = `
-      ${isNew ? '<span class="sp-ribbon">¡NUEVA!</span>' : ''}
-      <span class="sp-cav" aria-hidden="true"></span>
-      <span class="sp-door" aria-hidden="true">
-        <span class="sp-ico">${item.icon}</span>
-        <span class="sp-plate"><b>${d}-${m}</b><i>${y}</i></span>
-        ${locked ? '<span class="sp-lock">🔒</span>' : ''}
-        <span class="sp-name">${item.name}</span>
-        <span class="sp-cd">${countdownLabel(n)}</span>
-        <span class="read-stamp">LEÍDA</span>
-      </span>`;
-    card.addEventListener('click', () => onSpecialClick(item));
-    specialRow.appendChild(card);
-  });
+  renderNext();
+  renderFolders();
+  if (spMode === 'calendar') renderCalendar();
   applyRead();
 }
 
@@ -370,27 +628,14 @@ function onSpecialClick(item){
     showToast(`Esta carta llegará el ${formatDMY(item)} · ${n === 1 ? 'falta 1 día' : `faltan ${n} días`} 🖋️`);
     return;
   }
-  if (!item.body || !item.body.length){
+  if (!item.ready){
     showToast('Esta carta todavía se está escribiendo 🖋️');
     return;
   }
   markSeen(item.id);
   closeSpecial();
-  const [y, m, d] = item.date.split('-').map(Number);
   setTimeout(() => {
-    openLetterFlow({
-      year: y,
-      photoKey: item.id,
-      stampText: `${String(d).padStart(2, '0')}·${String(m).padStart(2, '0')}`,
-      postmark: `${d} de ${MONTHS_ES[m - 1]} de ${y}`,
-      heading: item.heading,
-      orientation: item.orientation,
-      dateParts: { d, m, y },
-      theme: item.theme,
-      seal: item.seal,
-      readKey: 's-' + item.id,
-      body: item.body
-    });
+    openCollection(ctxOfSpecial(item));
     renderSpecial();
   }, 350);
 }
@@ -506,7 +751,8 @@ function runLoader(settled){
   const fonts   = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
   const photo   = settled.then(() => {
     const firstUnlocked = LETTERS.find(l => l.unlocked);
-    return firstUnlocked ? resolvePhoto(firstUnlocked.year) : null;
+    const postal = firstUnlocked && firstUnlocked.pieces.find(p => p.type === 'postal' && p.photo);
+    return postal ? resolvePhoto(firstUnlocked.key, postal.pid) : null;
   });
   const maxWait = new Promise(r => setTimeout(r, 7000));
 

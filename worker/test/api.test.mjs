@@ -8,10 +8,16 @@ const admin = { Authorization: 'Bearer admin-pass-123' };
 const jpeg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4]);
 
 async function login(env, code = 'mi-codigo-secreto') {
-  const r = await call(env, '/api/login', { method: 'POST', body: JSON.stringify({ code }) });
-  return r;
+  return call(env, '/api/login', { method: 'POST', body: JSON.stringify({ code }) });
 }
 const put = (env, id, data) => call(env, '/api/admin/letters/' + id, { method: 'PUT', headers: { ...admin, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+const putPhoto = (env, id, pid, body = jpeg) => call(env, `/api/admin/photo/${id}/${pid}`, { method: 'PUT', headers: admin, body });
+const carta = (pid, body, title = '') => ({ pid, type: 'carta', title, body });
+const postal = (pid, extra = {}) => ({ pid, type: 'postal', text: '', orientation: 'horizontal', ...extra });
+const data = async (env) => {
+  const { token } = await (await login(env)).json();
+  return { token, d: await (await call(env, '/api/data', { headers: { Authorization: 'Bearer ' + token } })).json() };
+};
 
 test('login: código correcto, incorrecto y límite de intentos', async () => {
   const env = makeEnv();
@@ -29,80 +35,128 @@ test('sin sesión no se ve nada', async () => {
   assert.equal((await call(env, '/api/data')).status, 401);
   assert.equal((await call(env, '/api/data', { headers: { Authorization: 'Bearer cualquiera' } })).status, 401);
   assert.equal((await call(env, '/api/photo/y2026?t=x')).status, 401);
+  assert.equal((await call(env, '/api/photo/y2026/abcd1234?t=x')).status, 401);
   assert.equal((await call(env, '/api/admin/letters')).status, 401);
   assert.equal((await call(env, '/api/admin/letters', { headers: { Authorization: 'Bearer mal' } })).status, 401);
 });
 
-test('cumpleaños: se entrega solo si ya llegó la fecha y tiene texto', async () => {
+test('cumpleaños: varias piezas, borradores y fecha', async () => {
   const env = makeEnv();
-  assert.equal((await put(env, 'y2020', { body: ['x'] })).status, 400, 'año fuera de rango');
-  assert.equal((await put(env, 'y2026', { body: ['Hola', 'Segundo párrafo'], title: '', orientation: 'vertical' })).status, 200);
-  assert.equal((await put(env, 'y2099', { body: ['Futuro secreto'] })).status, 200);
-  assert.equal((await put(env, 'y2027', { body: [] })).status, 200);
-  const { token } = await (await login(env)).json();
-  const r = await call(env, '/api/data', { headers: { Authorization: 'Bearer ' + token } });
-  const d = await r.json();
-  assert.deepEqual(d.letters.map(l => l.year), [2026], 'solo 2026 (2099 es futuro, 2027 sin texto)');
-  assert.deepEqual(d.letters[0].body, ['Hola', 'Segundo párrafo']);
-  assert.equal(d.letters[0].orientation, 'vertical');
-  assert.ok(!JSON.stringify(d).includes('Futuro secreto'), 'el texto futuro no viaja al navegador');
+  assert.equal((await put(env, 'y2020', { pieces: [] })).status, 400, 'año fuera de rango');
+  const pieces = [postal('aaaa1111'), postal('bbbb2222', { orientation: 'vertical', text: 'Para ti' }), postal('cccc3333'), carta('dddd4444', ['Hola', 'Segundo párrafo'])];
+  assert.equal((await put(env, 'y2026', { status: 'published', pieces })).status, 200);
+  for (const p of ['aaaa1111', 'bbbb2222']) assert.equal((await putPhoto(env, 'y2026', p)).status, 200);
+  assert.equal((await put(env, 'y2099', { status: 'published', pieces: [carta('eeee5555', ['Futuro secreto'])] })).status, 200);
+  assert.equal((await put(env, 'y2027', { status: 'draft', pieces: [carta('ffff6666', ['Borrador secreto'])] })).status, 200);
+  assert.equal((await put(env, 'y2028', { status: 'published', pieces: [carta('gggg7777', [])] })).status, 200);
+  const { token, d } = await data(env);
+  assert.equal(d.v, 2);
+  assert.deepEqual(d.birthdays.map(b => b.year), [2026], '2099 es futuro, 2027 borrador, 2028 vacío');
+  const b = d.birthdays[0];
+  assert.deepEqual(b.pieces.map(p => p.pid), ['aaaa1111', 'bbbb2222', 'dddd4444'], 'la postal sin foto no se entrega; el orden se respeta');
+  assert.equal(b.pieces[1].orientation, 'vertical');
+  assert.equal(b.pieces[1].text, 'Para ti');
+  assert.deepEqual(b.pieces[2].body, ['Hola', 'Segundo párrafo']);
+  const all = JSON.stringify(d);
+  assert.ok(!all.includes('Futuro secreto') && !all.includes('Borrador secreto'), 'lo futuro y los borradores no viajan');
+  const ph = await call(env, '/api/photo/y2026/bbbb2222?t=' + token);
+  assert.equal(ph.status, 200);
+  assert.deepEqual(new Uint8Array(await ph.arrayBuffer()), jpeg);
+  assert.equal((await call(env, '/api/photo/y2026/cccc3333?t=' + token)).status, 404, 'sin foto');
+  assert.equal((await call(env, '/api/photo/y2026?t=' + token)).status, 200, 'sin pid: primera foto');
+  assert.equal((await call(env, '/api/photo/y2099/aaaa1111?t=' + token)).status, 404);
 });
 
-test('fechas especiales: bloqueadas no envían texto ni foto; desbloqueadas sí', async () => {
+test('al editar se conservan las fotos y al quitar piezas se borran', async () => {
   const env = makeEnv();
-  const r1 = await put(env, 'ano-nuevo', { name: 'Año Nuevo', icon: '🎆', date: '2999-01-01', theme: 'ano-nuevo', seal: 'estrella', title: 'Feliz año', body: ['Secreto de año nuevo'] });
-  assert.equal(r1.status, 200);
-  assert.equal((await put(env, 'hoy', { name: 'Hoy', icon: '💌', date: '2000-01-01', body: ['Ya abierta'] })).status, 200);
-  await call(env, '/api/admin/photo/ano-nuevo', { method: 'PUT', headers: admin, body: jpeg });
-  await call(env, '/api/admin/photo/hoy', { method: 'PUT', headers: admin, body: jpeg });
-  const { token } = await (await login(env)).json();
-  const h = { Authorization: 'Bearer ' + token };
-  const d = await (await call(env, '/api/data', { headers: h })).json();
-  const futuro = d.special.find(s => s.id === 'ano-nuevo'), hoy = d.special.find(s => s.id === 'hoy');
-  assert.equal(futuro.unlocked, false);
-  assert.deepEqual(futuro.body, []);
-  assert.equal(futuro.photo, null);
-  assert.ok(futuro.days > 0);
-  assert.ok(!JSON.stringify(d).includes('Secreto de año nuevo'));
-  assert.equal(hoy.unlocked, true);
-  assert.deepEqual(hoy.body, ['Ya abierta']);
-  assert.equal(hoy.photo, 'hoy');
-  assert.equal((await call(env, '/api/photo/ano-nuevo', { headers: h })).status, 404, 'foto futura no se entrega');
-  const p = await call(env, '/api/photo/hoy?t=' + token);
-  assert.equal(p.status, 200);
-  assert.equal(p.headers.get('Content-Type'), 'image/jpeg');
-  assert.deepEqual(new Uint8Array(await p.arrayBuffer()), jpeg);
-});
-
-test('fotos: validación y borrado', async () => {
-  const env = makeEnv();
-  await put(env, 'y2026', { body: ['a'] });
-  assert.equal((await call(env, '/api/admin/photo/y2026', { method: 'PUT', headers: admin, body: new Uint8Array([1, 2, 3]) })).status, 415);
-  assert.equal((await call(env, '/api/admin/photo/y2026', { method: 'PUT', headers: admin, body: new Uint8Array(5 * 1024 * 1024).fill(0xFF) })).status, 413);
-  assert.equal((await call(env, '/api/admin/photo/nope', { method: 'PUT', headers: admin, body: jpeg })).status, 404);
-  assert.equal((await call(env, '/api/admin/photo/y2026', { method: 'PUT', headers: admin, body: jpeg })).status, 200);
+  await put(env, 'y2026', { status: 'published', pieces: [postal('aaaa1111'), postal('bbbb2222')] });
+  await putPhoto(env, 'y2026', 'aaaa1111'); await putPhoto(env, 'y2026', 'bbbb2222');
+  assert.equal(env._store.size, 2);
+  // reordenar y cambiar texto: la foto sigue
+  await put(env, 'y2026', { status: 'published', pieces: [postal('bbbb2222', { text: 'x' }), postal('aaaa1111')] });
   let list = await (await call(env, '/api/admin/letters', { headers: admin })).json();
-  assert.equal(list.letters[0].hasPhoto, true);
-  assert.equal((await call(env, '/api/admin/photo/y2026', { method: 'DELETE', headers: admin })).status, 200);
+  assert.deepEqual(list.letters[0].pieces.map(p => [p.pid, p.photo]), [['bbbb2222', true], ['aaaa1111', true]]);
+  // quitar una pieza borra su foto
+  await put(env, 'y2026', { status: 'published', pieces: [postal('bbbb2222')] });
+  assert.equal(env._store.size, 1);
+  // el cliente no puede inventarse que hay foto
+  await put(env, 'y2026', { status: 'published', pieces: [{ ...postal('nuev0001'), photo: true }] });
   list = await (await call(env, '/api/admin/letters', { headers: admin })).json();
-  assert.equal(list.letters[0].hasPhoto, false);
+  assert.equal(list.letters[0].pieces[0].photo, false);
   assert.equal(env._store.size, 0);
-  await call(env, '/api/admin/photo/y2026', { method: 'PUT', headers: admin, body: jpeg });
+  await put(env, 'y2026', { status: 'draft', pieces: [postal('aaaa1111')] });
+  await putPhoto(env, 'y2026', 'aaaa1111');
   assert.equal((await call(env, '/api/admin/letters/y2026', { method: 'DELETE', headers: admin })).status, 200);
-  assert.equal(env._store.size, 0, 'al borrar la carta se borra su foto');
+  assert.equal(env._store.size, 0, 'al borrar la carta se borran sus fotos');
+});
+
+test('fechas especiales: bloqueadas no envían nada; desbloqueadas sí; borradores no existen', async () => {
+  const env = makeEnv();
+  const base = { icon: '🎆', theme: 'ano-nuevo', seal: 'estrella', occasion: 'ano-nuevo', status: 'published' };
+  assert.equal((await put(env, 'ano-nuevo', { ...base, name: 'Año Nuevo', date: '2999-01-01', pieces: [postal('pppp0001'), carta('cccc0001', ['Secreto de año nuevo'], 'Feliz año')] })).status, 200);
+  await putPhoto(env, 'ano-nuevo', 'pppp0001');
+  assert.equal((await put(env, 'hoy', { ...base, name: 'Hoy', icon: '💌', date: '2000-01-01', pieces: [carta('cccc0002', ['Ya abierta'])] })).status, 200);
+  assert.equal((await put(env, 'vacia', { ...base, name: 'Vacía', date: '2000-01-02', pieces: [] })).status, 200);
+  assert.equal((await put(env, 'borrador', { ...base, status: 'draft', name: 'Borrador', date: '2000-01-03', pieces: [carta('cccc0003', ['Texto en borrador'])] })).status, 200);
+  const { token, d } = await data(env);
+  const futuro = d.special.find(s => s.id === 'ano-nuevo'), hoy = d.special.find(s => s.id === 'hoy'), vacia = d.special.find(s => s.id === 'vacia');
+  assert.equal(futuro.unlocked, false);
+  assert.deepEqual(futuro.pieces, []);
+  assert.ok(futuro.days > 0);
+  assert.equal(futuro.occasion, 'ano-nuevo');
+  assert.ok(!JSON.stringify(d).includes('Secreto de año nuevo'));
+  assert.equal(hoy.unlocked, true); assert.equal(hoy.ready, true);
+  assert.deepEqual(hoy.pieces[0].body, ['Ya abierta']);
+  assert.equal(vacia.unlocked, true); assert.equal(vacia.ready, false, 'llegó la fecha pero aún no hay nada escrito');
+  assert.equal(d.special.find(s => s.id === 'borrador'), undefined);
+  assert.ok(!JSON.stringify(d).includes('Texto en borrador'));
+  assert.equal((await call(env, '/api/photo/ano-nuevo/pppp0001?t=' + token)).status, 404, 'foto futura no se entrega');
 });
 
 test('validación de datos y CORS', async () => {
   const env = makeEnv();
-  assert.equal((await put(env, 'Malo_ID', { body: [] })).status, 404, 'id con mayúsculas ni siquiera enruta');
-  assert.equal((await put(env, 'especial', { name: 'X', date: '01-01-2027', body: [] })).status, 400);
-  assert.equal((await put(env, 'especial', { name: '', date: '2027-01-01', body: [] })).status, 400);
-  assert.equal((await put(env, 'especial', { name: 'X', date: '2027-01-01', body: 'texto' })).status, 400);
+  assert.equal((await put(env, 'Malo_ID', { pieces: [] })).status, 404, 'id con mayúsculas ni siquiera enruta');
+  assert.equal((await put(env, 'especial', { name: 'X', date: '01-01-2027', pieces: [] })).status, 400);
+  assert.equal((await put(env, 'especial', { name: 'X', date: '2027-13-45', pieces: [] })).status, 400, 'fecha imposible');
+  assert.equal((await put(env, 'especial', { name: '', date: '2027-01-01', pieces: [] })).status, 400);
+  assert.equal((await put(env, 'especial', { name: 'X', date: '2027-01-01', pieces: 'texto' })).status, 400);
+  assert.equal((await put(env, 'especial', { name: 'X', date: '2027-01-01', pieces: [{ pid: 'ab', type: 'carta', body: [] }] })).status, 400, 'pid corto');
+  assert.equal((await put(env, 'especial', { name: 'X', date: '2027-01-01', pieces: [{ pid: 'abcd1234', type: 'raro' }] })).status, 400);
+  assert.equal((await put(env, 'especial', { name: 'X', date: '2027-01-01', pieces: [carta('abcd1234', []), carta('abcd1234', [])] })).status, 400, 'pid repetido');
+  const many = Array.from({ length: 11 }, (_, i) => carta('abcd' + String(i).padStart(4, '0'), ['x']));
+  assert.equal((await put(env, 'especial', { name: 'X', date: '2027-01-01', pieces: many })).status, 400, 'demasiadas piezas');
+  assert.equal((await putPhoto(env, 'nope', 'abcd1234')).status, 404);
+  await put(env, 'y2026', { pieces: [carta('abcd1234', ['a']), postal('post0001')] });
+  assert.equal((await putPhoto(env, 'y2026', 'abcd1234')).status, 404, 'solo las postales llevan foto');
+  assert.equal((await putPhoto(env, 'y2026', 'post0001', new Uint8Array([1, 2, 3]))).status, 415);
+  assert.equal((await putPhoto(env, 'y2026', 'post0001', new Uint8Array(5 * 1024 * 1024).fill(0xFF))).status, 413);
   const pre = await call(env, '/api/data', { method: 'OPTIONS', headers: { Origin: 'https://acruzdb.github.io' } });
   assert.equal(pre.status, 204);
   assert.equal(pre.headers.get('Access-Control-Allow-Origin'), 'https://acruzdb.github.io');
-  const bad = await call(env, '/api/data', { method: 'OPTIONS', headers: { Origin: 'https://malo.example' } });
-  assert.equal(bad.headers.get('Access-Control-Allow-Origin'), null);
+  const badO = await call(env, '/api/data', { method: 'OPTIONS', headers: { Origin: 'https://malo.example' } });
+  assert.equal(badO.headers.get('Access-Control-Allow-Origin'), null);
+});
+
+test('migración: lo guardado con el modelo antiguo no se pierde', async () => {
+  const env = makeEnv({}, { legacy: true });
+  const ins = env._db.prepare("INSERT INTO letters (id, kind, year, date, title, orientation, body, has_photo, updated_at, theme, name, icon) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+  ins.run('y2026', 'birthday', 2026, '2026-08-28', '', 'vertical', JSON.stringify(['Uno', 'Dos']), 1, 1, 'cumple', '', '');
+  ins.run('ano-nuevo', 'special', null, '2999-01-01', 'Feliz año', 'horizontal', JSON.stringify(['Secreto']), 0, 1, 'ano-nuevo', 'Año Nuevo', '🎆');
+  env._store.set('photo:y2026', jpeg.buffer.slice(0));
+  const { token, d } = await data(env);
+  assert.equal(d.birthdays.length, 1);
+  const b = d.birthdays[0];
+  assert.deepEqual(b.pieces.map(p => p.type), ['postal', 'carta']);
+  assert.equal(b.pieces[0].orientation, 'vertical');
+  assert.deepEqual(b.pieces[1].body, ['Uno', 'Dos']);
+  const ph = await call(env, `/api/photo/y2026/${b.pieces[0].pid}?t=${token}`);
+  assert.deepEqual(new Uint8Array(await ph.arrayBuffer()), jpeg);
+  assert.equal(env._store.has('photo:y2026'), false, 'la clave antigua se retira');
+  const sp = d.special[0];
+  assert.equal(sp.occasion, 'ano-nuevo');
+  const list = await (await call(env, '/api/admin/letters', { headers: admin })).json();
+  assert.equal(list.letters.find(l => l.id === 'ano-nuevo').pieces[0].title, 'Feliz año');
+  assert.equal(list.letters.every(l => l.status === 'published'), true);
 });
 
 test('el panel /admin se sirve y la web estática pasa al ASSETS', async () => {

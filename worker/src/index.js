@@ -2,7 +2,7 @@
 // Servidor de "El correo de Bei"
 //  - /api/login          código de Bei -> sesión
 //  - /api/data           cartas ya desbloqueadas (la fecha se comprueba AQUÍ)
-//  - /api/photo/:id      foto de la postal (solo si la carta ya se puede abrir)
+//  - /api/photo/:id/:pid foto de una postal (solo si ya se puede abrir)
 //  - /admin              panel privado para escribir cartas (contraseña)
 //  - /api/admin/*        API del panel
 //  - cualquier otra ruta: la web estática (vista previa)
@@ -15,6 +15,10 @@ const MAX_PHOTO = 4 * 1024 * 1024;
 const THEMES = ['cumple', 'ano-nuevo', 'san-valentin', 'navidad', 'aniversario'];
 const SEALS = ['corazon', 'estrella', 'lazo', 'copo', 'anillo'];
 const ORIENT = ['horizontal', 'vertical'];
+const OCCASIONS = ['ano-nuevo', 'san-valentin', 'aniversario', 'navidad', 'otras'];
+const STATUSES = ['draft', 'published'];
+const PID = /^[a-z0-9]{4,12}$/;
+const MAX_PIECES = 10;
 
 /* ---------- utilidades ---------- */
 export const todayMadrid = () => new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date());
@@ -85,61 +89,121 @@ function isAdmin(req, env) {
   return safeEqual(bearer(req), env.ADMIN_PASSWORD);
 }
 
-/* ---------- filas ---------- */
-const parseBody = s => { try { const a = JSON.parse(s); return Array.isArray(a) ? a : []; } catch { return []; } };
 
-function isOpen(row, today) {
-  if (row.date > today) return false;
-  if (row.kind === 'birthday') return parseBody(row.body).length > 0;
-  return true;
+/* ---------- filas y piezas ---------- */
+// Cada cumpleaños / fecha especial tiene una lista de piezas: postales (con foto)
+// y cartas (con texto), en el orden en que se ven sobre la mesa.
+const parseList = s => { try { const a = JSON.parse(s); return Array.isArray(a) ? a : []; } catch { return []; } };
+const parsePieces = s => parseList(s).filter(p => p && PID.test(p.pid || '') && (p.type === 'postal' || p.type === 'carta'));
+const isComplete = p => (p.type === 'carta' ? Array.isArray(p.body) && p.body.length > 0 : !!p.photo);
+const pubPiece = p => ({
+  pid: p.pid, type: p.type, title: p.title || '', text: p.text || '', orientation: p.orientation || 'horizontal',
+  body: p.type === 'carta' ? p.body : [], photo: p.type === 'postal' && !!p.photo,
+});
+const isOpen = (row, today) => row.status === 'published' && row.date <= today;
+const photoKey = (id, pid) => `photo:${id}:${pid}`;
+
+/* ---------- migración: del modelo antiguo (una carta + una foto) al de piezas ---------- */
+const migrated = new WeakSet();
+async function ensureSchema(env) {
+  if (migrated.has(env.DB)) return;
+  const { results: cols } = await env.DB.prepare('PRAGMA table_info(letters)').all();
+  const have = new Set(cols.map(c => c.name));
+  if (!have.has('pieces')) await env.DB.prepare('ALTER TABLE letters ADD COLUMN pieces TEXT').run();
+  if (!have.has('status')) await env.DB.prepare("ALTER TABLE letters ADD COLUMN status TEXT NOT NULL DEFAULT 'published'").run();
+  if (!have.has('occasion')) await env.DB.prepare("ALTER TABLE letters ADD COLUMN occasion TEXT NOT NULL DEFAULT 'otras'").run();
+  const { results } = await env.DB.prepare('SELECT * FROM letters WHERE pieces IS NULL').all();
+  for (const r of results) {
+    const pieces = [];
+    if (r.has_photo) {
+      const buf = await env.PHOTOS.get('photo:' + r.id, { type: 'arrayBuffer' });
+      if (buf) {
+        await env.PHOTOS.put(photoKey(r.id, 'postal01'), buf);
+        pieces.push({ pid: 'postal01', type: 'postal', title: '', text: '', orientation: r.orientation === 'vertical' ? 'vertical' : 'horizontal', body: [], photo: true });
+      }
+    }
+    const body = parseList(r.body);
+    if (body.length) pieces.push({ pid: 'carta01', type: 'carta', title: r.title || '', text: '', orientation: 'horizontal', body, photo: false });
+    const occasion = OCCASIONS.includes(r.theme) ? r.theme : 'otras';
+    const res = await env.DB.prepare("UPDATE letters SET pieces = ?, status = 'published', occasion = ? WHERE id = ? AND pieces IS NULL")
+      .bind(JSON.stringify(pieces), r.kind === 'special' ? occasion : 'otras', r.id).run();
+    void res;
+    if (r.has_photo) await env.PHOTOS.delete('photo:' + r.id);
+  }
+  migrated.add(env.DB);
 }
 
-function cleanLetter(input, id, kindHint) {
-  const err = m => { const e = new Error(m); e.status = 400; throw e; };
-  if (!input || typeof input !== 'object') err('Datos no válidos');
-  const kind = kindHint;
+const bad = m => { const e = new Error(m); e.status = 400; return e; };
+
+function cleanPieces(input, existing) {
+  if (!Array.isArray(input) || input.length > MAX_PIECES) throw bad('Las piezas no son válidas (máximo ' + MAX_PIECES + ')');
+  const prev = new Map(existing.map(p => [p.pid, p]));
+  const seen = new Set();
+  const str = (v, max) => String(v ?? '').trim().slice(0, max);
+  return input.map(p => {
+    if (!p || typeof p !== 'object') throw bad('Pieza no válida');
+    if (!PID.test(String(p.pid || '')) || seen.has(p.pid)) throw bad('Identificador de pieza no válido');
+    seen.add(p.pid);
+    if (p.type !== 'postal' && p.type !== 'carta') throw bad('Tipo de pieza no válido');
+    const old = prev.get(p.pid);
+    const out = { pid: p.pid, type: p.type, title: '', text: '', orientation: 'horizontal', body: [], photo: false };
+    if (p.type === 'postal') {
+      out.text = String(p.text ?? '').trim().slice(0, 300);
+      out.orientation = ORIENT.includes(p.orientation) ? p.orientation : 'horizontal';
+      out.photo = !!(old && old.type === 'postal' && old.photo);
+    } else {
+      out.title = str(p.title, 120);
+      if (!Array.isArray(p.body) || p.body.length > 500) throw bad('El texto de la carta no es válido');
+      out.body = p.body.map(x => String(x).slice(0, 5000)).filter(x => x.trim() !== '');
+    }
+    return out;
+  });
+}
+
+function cleanLetter(input, id, kind, existing) {
+  if (!input || typeof input !== 'object') throw bad('Datos no válidos');
   const str = (v, max) => String(v ?? '').trim().slice(0, max);
   const out = {
-    id, kind,
-    year: null,
-    date: '',
-    title: str(input.title, 120),
-    name: str(input.name, 60),
-    icon: str(input.icon, 8),
+    id, kind, year: null, date: '',
+    name: str(input.name, 60), icon: str(input.icon, 8),
+    occasion: OCCASIONS.includes(input.occasion) ? input.occasion : 'otras',
     theme: THEMES.includes(input.theme) ? input.theme : 'cumple',
     seal: SEALS.includes(input.seal) ? input.seal : 'corazon',
-    orientation: ORIENT.includes(input.orientation) ? input.orientation : 'horizontal',
-    body: [],
+    status: STATUSES.includes(input.status) ? input.status : 'draft',
+    pieces: [],
   };
   if (kind === 'birthday') {
     const year = Number(id.slice(1));
-    if (!/^y\d{4}$/.test(id) || year < 2026 || year > 2104) err('Año no válido');
+    if (!/^y\d{4}$/.test(id) || year < 2026 || year > 2104) throw bad('Año no válido');
     out.year = year;
     out.date = `${year}-08-28`;
+    out.occasion = 'otras';
   } else {
-    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) err('Identificador no válido (solo minúsculas, números y guiones)');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(input.date || ''))) err('La fecha debe ser AAAA-MM-DD');
-    out.date = input.date;
-    if (!out.name) err('Falta el nombre del cajón');
+    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) throw bad('Identificador no válido (solo minúsculas, números y guiones)');
+    const d = String(input.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) throw bad('La fecha debe ser AAAA-MM-DD');
+    out.date = d;
+    if (!out.name) throw bad('Falta el nombre de la carta');
   }
-  if (!Array.isArray(input.body) || input.body.length > 500) err('El texto no es válido');
-  out.body = input.body.map(p => String(p).slice(0, 5000));
+  out.pieces = cleanPieces(input.pieces, existing);
   return out;
 }
 
 async function putLetter(env, l) {
   await env.DB.prepare(`
-    INSERT INTO letters (id, space, kind, year, date, title, name, icon, theme, seal, orientation, body, has_photo, updated_at)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0, ?13)
+    INSERT INTO letters (id, space, kind, year, date, title, name, icon, theme, seal, orientation, body, has_photo, updated_at, pieces, status, occasion)
+    VALUES (?1, ?2, ?3, ?4, ?5, '', ?6, ?7, ?8, ?9, 'horizontal', '[]', ?10, ?11, ?12, ?13, ?14)
     ON CONFLICT(id) DO UPDATE SET
-      kind=?3, year=?4, date=?5, title=?6, name=?7, icon=?8, theme=?9, seal=?10,
-      orientation=?11, body=?12, updated_at=?13
-  `).bind(l.id, SPACE, l.kind, l.year, l.date, l.title, l.name, l.icon, l.theme, l.seal, l.orientation, JSON.stringify(l.body), Date.now()).run();
+      kind=?3, year=?4, date=?5, name=?6, icon=?7, theme=?8, seal=?9, has_photo=?10, updated_at=?11,
+      pieces=?12, status=?13, occasion=?14
+  `).bind(l.id, SPACE, l.kind, l.year, l.date, l.name, l.icon, l.theme, l.seal, l.pieces.some(p => p.photo) ? 1 : 0,
+    Date.now(), JSON.stringify(l.pieces), l.status, l.occasion).run();
 }
 
 const adminRow = r => ({
-  id: r.id, kind: r.kind, year: r.year, date: r.date, title: r.title, name: r.name, icon: r.icon,
-  theme: r.theme, seal: r.seal, orientation: r.orientation, body: parseBody(r.body), hasPhoto: !!r.has_photo,
+  id: r.id, kind: r.kind, year: r.year, date: r.date, name: r.name, icon: r.icon, occasion: r.occasion || 'otras',
+  theme: r.theme, seal: r.seal, status: r.status || 'published', updated: r.updated_at,
+  pieces: parsePieces(r.pieces).map(p => ({ ...pubPiece(p), complete: isComplete(p) })),
 });
 
 /* ---------- manejador principal ---------- */
@@ -169,6 +233,8 @@ export default {
   },
 };
 
+const getRow = (env, id) => env.DB.prepare('SELECT * FROM letters WHERE id = ? AND space = ?').bind(id, SPACE).first();
+
 async function route(req, env, url) {
   const path = url.pathname;
   const ip = req.headers.get('CF-Connecting-IP') || 'local';
@@ -187,38 +253,40 @@ async function route(req, env, url) {
     return json({ token: await beiToken(env) }, 200, req, env);
   }
 
-  /* --- Bei: cartas desbloqueadas --- */
+  /* --- Bei: lo que ya se puede ver (la fecha se comprueba AQUÍ) --- */
   if (path === '/api/data' && req.method === 'GET') {
     if (!(await isBei(req, url, env))) return json({ error: 'No autorizado' }, 401, req, env);
+    await ensureSchema(env);
     const { results } = await env.DB.prepare('SELECT * FROM letters WHERE space = ? ORDER BY date').bind(SPACE).all();
-    const letters = [], special = [];
+    const birthdays = [], special = [];
     for (const r of results) {
-      const open = isOpen(r, today);
+      if (r.status !== 'published') continue; // los borradores no existen para Bei
+      const reached = r.date <= today;
+      const pieces = reached ? parsePieces(r.pieces).filter(isComplete).map(pubPiece) : [];
       if (r.kind === 'birthday') {
-        if (!open) continue;
-        letters.push({
-          year: r.year, heading: r.title || '', orientation: r.orientation, theme: r.theme, seal: r.seal,
-          body: parseBody(r.body), photo: r.has_photo ? r.id : null,
-        });
+        if (!pieces.length) continue;
+        birthdays.push({ key: r.id, year: r.year, theme: r.theme, seal: r.seal, pieces });
       } else {
-        const item = {
-          id: r.id, icon: r.icon, name: r.name, date: r.date, days: daysUntil(r.date, today),
-          unlocked: open, heading: open ? r.title : '', theme: r.theme, seal: r.seal, orientation: r.orientation,
-          body: open ? parseBody(r.body) : [], photo: open && r.has_photo ? r.id : null,
-        };
-        special.push(item);
+        special.push({
+          id: r.id, icon: r.icon, name: r.name, date: r.date, days: daysUntil(r.date, today), occasion: r.occasion || 'otras',
+          unlocked: reached, ready: pieces.length > 0, theme: r.theme, seal: r.seal, pieces,
+        });
       }
     }
-    return json({ today, letters, special }, 200, req, env);
+    return json({ v: 2, today, birthdays, special }, 200, req, env);
   }
 
-  /* --- Bei: foto de la postal --- */
-  const mPhoto = path.match(/^\/api\/photo\/([a-z0-9-]+)$/);
+  /* --- Bei: foto de una postal --- */
+  const mPhoto = path.match(/^\/api\/photo\/([a-z0-9-]+)(?:\/([a-z0-9]+))?$/);
   if (mPhoto && req.method === 'GET') {
     if (!(await isBei(req, url, env))) return json({ error: 'No autorizado' }, 401, req, env);
-    const row = await env.DB.prepare('SELECT * FROM letters WHERE id = ? AND space = ?').bind(mPhoto[1], SPACE).first();
-    if (!row || !row.has_photo || !isOpen(row, today)) return json({ error: 'No encontrada' }, 404, req, env);
-    const obj = await env.PHOTOS.get('photo:' + row.id, { type: 'arrayBuffer' });
+    await ensureSchema(env);
+    const row = await getRow(env, mPhoto[1]);
+    if (!row || !isOpen(row, today)) return json({ error: 'No encontrada' }, 404, req, env);
+    const pieces = parsePieces(row.pieces);
+    const piece = mPhoto[2] ? pieces.find(p => p.pid === mPhoto[2]) : pieces.find(p => p.type === 'postal' && p.photo);
+    if (!piece || piece.type !== 'postal' || !piece.photo) return json({ error: 'No encontrada' }, 404, req, env);
+    const obj = await env.PHOTOS.get(photoKey(row.id, piece.pid), { type: 'arrayBuffer' });
     if (!obj) return json({ error: 'No encontrada' }, 404, req, env);
     return new Response(obj, {
       headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=600', ...SEC, ...corsHeaders(req, env) },
@@ -232,6 +300,7 @@ async function route(req, env, url) {
       await recordFail(env, ip);
       return json({ error: 'Contraseña incorrecta' }, 401, req, env);
     }
+    await ensureSchema(env);
 
     if (path === '/api/admin/letters' && req.method === 'GET') {
       const { results } = await env.DB.prepare('SELECT * FROM letters WHERE space = ? ORDER BY date').bind(SPACE).all();
@@ -243,38 +312,53 @@ async function route(req, env, url) {
       const id = mLetter[1];
       const input = await req.json().catch(() => null);
       const kind = /^y\d{4}$/.test(id) ? 'birthday' : 'special';
-      const l = cleanLetter(input, id, kind);
+      const old = await getRow(env, id);
+      const oldPieces = old ? parsePieces(old.pieces) : [];
+      const l = cleanLetter(input, id, kind, oldPieces);
       await putLetter(env, l);
+      // fotos de piezas que ya no existen (o que dejaron de ser postales)
+      const keep = new Set(l.pieces.filter(p => p.photo).map(p => p.pid));
+      for (const p of oldPieces) if (p.photo && !keep.has(p.pid)) await env.PHOTOS.delete(photoKey(id, p.pid));
       return json({ ok: true, id }, 200, req, env);
     }
     if (mLetter && req.method === 'DELETE') {
-      await env.PHOTOS.delete('photo:' + mLetter[1]);
+      const row = await getRow(env, mLetter[1]);
+      if (row) for (const p of parsePieces(row.pieces)) if (p.photo) await env.PHOTOS.delete(photoKey(row.id, p.pid));
       await env.DB.prepare('DELETE FROM letters WHERE id = ? AND space = ?').bind(mLetter[1], SPACE).run();
       return json({ ok: true }, 200, req, env);
     }
 
-    const mAdminPhoto = path.match(/^\/api\/admin\/photo\/([a-z0-9-]+)$/);
+    const mAdminPhoto = path.match(/^\/api\/admin\/photo\/([a-z0-9-]+)\/([a-z0-9]+)$/);
     if (mAdminPhoto) {
-      const id = mAdminPhoto[1];
-      const row = await env.DB.prepare('SELECT id FROM letters WHERE id = ? AND space = ?').bind(id, SPACE).first();
+      const [, id, pid] = mAdminPhoto;
+      const row = await getRow(env, id);
       if (!row) return json({ error: 'Primero guarda la carta' }, 404, req, env);
+      const pieces = parsePieces(row.pieces);
+      const piece = pieces.find(p => p.pid === pid && p.type === 'postal');
+      if (!piece) return json({ error: 'Primero guarda la postal' }, 404, req, env);
+      const save = async () => {
+        await env.DB.prepare('UPDATE letters SET pieces = ?, has_photo = ?, updated_at = ? WHERE id = ?')
+          .bind(JSON.stringify(pieces), pieces.some(p => p.photo) ? 1 : 0, Date.now(), id).run();
+      };
       if (req.method === 'PUT') {
         const buf = await req.arrayBuffer();
         if (!buf.byteLength) return json({ error: 'Foto vacía' }, 400, req, env);
         if (buf.byteLength > MAX_PHOTO) return json({ error: 'La foto pesa demasiado (máx. 4 MB)' }, 413, req, env);
         const head = new Uint8Array(buf.slice(0, 3));
         if (!(head[0] === 0xFF && head[1] === 0xD8 && head[2] === 0xFF)) return json({ error: 'La foto debe ser JPEG' }, 415, req, env);
-        await env.PHOTOS.put('photo:' + id, buf);
-        await env.DB.prepare('UPDATE letters SET has_photo = 1, updated_at = ? WHERE id = ?').bind(Date.now(), id).run();
+        await env.PHOTOS.put(photoKey(id, pid), buf);
+        piece.photo = true;
+        await save();
         return json({ ok: true }, 200, req, env);
       }
       if (req.method === 'DELETE') {
-        await env.PHOTOS.delete('photo:' + id);
-        await env.DB.prepare('UPDATE letters SET has_photo = 0, updated_at = ? WHERE id = ?').bind(Date.now(), id).run();
+        await env.PHOTOS.delete(photoKey(id, pid));
+        piece.photo = false;
+        await save();
         return json({ ok: true }, 200, req, env);
       }
       if (req.method === 'GET') {
-        const obj = await env.PHOTOS.get('photo:' + id, { type: 'arrayBuffer' });
+        const obj = await env.PHOTOS.get(photoKey(id, pid), { type: 'arrayBuffer' });
         if (!obj) return json({ error: 'Sin foto' }, 404, req, env);
         return new Response(obj, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', ...SEC } });
       }

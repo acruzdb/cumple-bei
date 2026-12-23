@@ -2,9 +2,15 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 
-export function makeEnv(extra = {}) {
+const LEGACY = `CREATE TABLE letters (id TEXT PRIMARY KEY, space TEXT NOT NULL DEFAULT 'bei', kind TEXT NOT NULL, year INTEGER, date TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', icon TEXT NOT NULL DEFAULT '', theme TEXT NOT NULL DEFAULT 'cumple',
+  seal TEXT NOT NULL DEFAULT 'corazon', orientation TEXT NOT NULL DEFAULT 'horizontal', body TEXT NOT NULL DEFAULT '[]',
+  has_photo INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL);
+  CREATE TABLE attempts (ip TEXT NOT NULL, ts INTEGER NOT NULL);`;
+
+export function makeEnv(extra = {}, { legacy = false } = {}) {
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
+  db.exec(legacy ? LEGACY : readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
   const D1 = {
     prepare(sql) {
       let args = [];
@@ -24,7 +30,7 @@ export function makeEnv(extra = {}) {
     async delete(k) { store.delete(k); },
   };
   return {
-    DB: D1, PHOTOS: KV, _store: store,
+    DB: D1, PHOTOS: KV, _store: store, _db: db,
     BEI_CODE: 'mi-codigo-secreto', ADMIN_PASSWORD: 'admin-pass-123',
     ALLOWED_ORIGINS: 'https://acruzdb.github.io',
     ...extra,

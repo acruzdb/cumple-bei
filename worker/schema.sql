@@ -12,7 +12,10 @@ CREATE TABLE IF NOT EXISTS letters (
   orientation TEXT NOT NULL DEFAULT 'horizontal',
   body        TEXT NOT NULL DEFAULT '[]',
   has_photo   INTEGER NOT NULL DEFAULT 0,
-  updated_at  INTEGER NOT NULL
+  updated_at  INTEGER NOT NULL,
+  pieces      TEXT,
+  status      TEXT NOT NULL DEFAULT 'published',
+  occasion    TEXT NOT NULL DEFAULT 'otras'
 );
 CREATE INDEX IF NOT EXISTS letters_space_date ON letters (space, date);
 CREATE TABLE IF NOT EXISTS attempts (

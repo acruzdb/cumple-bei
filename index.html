@@ -164,7 +164,7 @@
     </div>
   </div>
 
-  <p class="hint">Toca un casillero para ver la postal y la carta de ese cumpleaños</p>
+  <p class="hint">Toca un casillero para abrir lo que hay dentro</p>
 </main>
 
 <!-- Panel de fechas especiales -->
@@ -174,9 +174,26 @@
     <div class="special-grab" aria-hidden="true"></div>
     <h2 class="special-title" id="special-title">Fechas especiales</h2>
     <p class="special-sub">Cartas que llegan en días señalados</p>
-    <div class="special-row" id="special-row"></div>
+    <div class="sp-seg" id="sp-seg" role="tablist" aria-label="Forma de verlas">
+      <button type="button" role="tab" class="is-on" aria-selected="true" data-mode="folders">Carpetas</button>
+      <button type="button" role="tab" aria-selected="false" data-mode="calendar">Calendario</button>
+    </div>
+    <button type="button" class="sp-next" id="sp-next" hidden></button>
+    <div class="sp-folders" id="special-row"></div>
+    <div class="sp-cal" id="sp-cal" hidden></div>
   </section>
 </div>
+
+<!-- La mesa: cuando una carta tiene varias piezas -->
+<section id="table-view" class="view table-view no-scrollbar" aria-hidden="true" data-theme="cumple">
+  <button id="table-back" class="close-btn" type="button"><span aria-hidden="true">←</span> Volver al buzón</button>
+  <div class="table-inner">
+    <h2 class="table-title" id="table-title"></h2>
+    <p class="table-sub" id="table-sub"></p>
+    <div class="table-pieces" id="table-pieces"></div>
+    <p class="table-hint">Toca cada pieza para abrirla</p>
+  </div>
+</section>
 
 <!-- Invitación a instalar la web -->
 <div id="install-hint" class="install-hint" role="dialog" aria-label="Instalar la web" hidden>
@@ -213,7 +230,7 @@
           <div class="postcard-face postcard-back">
             <div class="postcard-back-grid">
               <div class="postcard-msg-col">
-                <p class="postcard-msg">Feliz cumpleaños,<br>preciosa</p>
+                <p class="postcard-msg" id="postcard-msg">Feliz cumpleaños,<br>preciosa</p>
                 <p class="postcard-love">Te quiero</p>
                 <p class="postcard-signature">A.</p>
               </div>
