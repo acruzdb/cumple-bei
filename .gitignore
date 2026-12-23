@@ -1,0 +1,4 @@
+worker/public/
+worker/deploy.log
+worker/secrets.json
+node_modules/

@@ -1,0 +1,27 @@
+# Servidor de "El correo de Bei" (Cloudflare Workers, plan gratuito).
+# Los identificadores de la base de datos y del almacén de fotos los rellena
+# scripts/provision.mjs durante el despliegue; no hace falta tocarlos a mano.
+name = "cumple-bei"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# La web estática se copia a ./public durante el despliegue (vista previa y,
+# si quieres, también la web definitiva).
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cumple-bei"
+database_id = "__D1_ID__"
+
+[[kv_namespaces]]
+binding = "PHOTOS"
+id = "__KV_ID__"
+
+[vars]
+# Webs que pueden pedir cartas a este servidor (separadas por comas)
+ALLOWED_ORIGINS = "https://acruzdb.github.io"
