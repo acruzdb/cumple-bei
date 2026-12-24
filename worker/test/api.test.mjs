@@ -260,3 +260,15 @@ test('firma de la carta: se guarda, se limpia y llega a Bei', async () => {
   const list = await (await call(env, '/api/admin/letters', { headers: admin })).json();
   assert.equal(list.letters.find(l => l.id === 'y2027').pieces[0].sign, '');
 });
+
+test('reiniciar pruebas no toca los borradores', async () => {
+  const env = makeEnv();
+  const c = carta('cart0001', ['Borrador del 31']);
+  assert.equal((await put(env, 'fin-de-ano', { kind: 'special', name: 'Fin de año', date: '2026-12-31', status: 'draft', pieces: [{ ...c, sign: 'Yo' }] })).status, 200);
+  assert.equal((await call(env, '/api/admin/reset-test', { method: 'POST', headers: admin })).status, 200);
+  const list = await (await call(env, '/api/admin/letters', { headers: admin })).json();
+  const l = list.letters.find(x => x.id === 'fin-de-ano');
+  assert.equal(l.status, 'draft');
+  assert.equal(l.pieces[0].body[0], 'Borrador del 31');
+  assert.equal(l.pieces[0].sign, 'Yo');
+});
