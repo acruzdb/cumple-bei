@@ -294,7 +294,9 @@ function showPiece(ctx, piece, backTo){
     setStep(postcardEl);
   } else {
     letterPostmarkEl.textContent = ctx.postmark;
-    letterTitleEl.textContent = piece.title || ctx.title;
+    const lt = piece.title || (ctx.kind === 'birthday' ? ctx.title : '');
+    letterTitleEl.textContent = lt;
+    letterTitleEl.hidden = !lt;
     letterBodyEl.innerHTML = piece.body.map(p => `<p>${p}</p>`).join('');
     letterSignEl.innerHTML = esc(piece.sign || 'A.').replace(/\n/g, '<br>');
     const st = piece.style || {};

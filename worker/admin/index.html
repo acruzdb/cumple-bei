@@ -526,7 +526,7 @@ function drawPieces(fb){
          '<label>Formato</label><div class="tg" data-ori="'+p.pid+'"><button data-o="horizontal" class="'+(p.orientation==='horizontal'?'on':'')+'">Horizontal</button><button data-o="vertical" class="'+(p.orientation==='vertical'?'on':'')+'">Vertical</button></div>'+
          '<label>Mensaje por detrás</label><textarea rows="3" maxlength="300" data-text="'+p.pid+'" placeholder="'+esc((POSTAL_DEFAULT[ed.theme]||POSTAL_DEFAULT.cumple).replace(/\n/g,' '))+'">'+esc(p.text)+'</textarea><div class="hint">Si lo dejas vacío, sale el saludo de siempre.</div>';
       } else {
-        h+='<label>Título (opcional)</label><input maxlength="120" data-title="'+p.pid+'" value="'+esc(p.title)+'" placeholder="'+(isB(ed)?(ed.year-2004)+' años':esc(ed.name))+'">'+
+        h+='<label>Título (opcional)</label><input maxlength="120" data-title="'+p.pid+'" value="'+esc(p.title)+'" placeholder="'+(isB(ed)?(ed.year-2004)+' años':'Sin título (el nombre del casillero no se repite aquí)')+'">'+
          '<label>Texto de la carta</label><textarea rows="12" data-body="'+p.pid+'" placeholder="Escribe aquí…">'+esc(p.bodyText)+'</textarea><div class="hint" id="wc"></div>'+
          '<label>Firma (opcional)</label><textarea rows="2" maxlength="120" data-sign="'+p.pid+'" placeholder="A.">'+esc(p.sign)+'</textarea><div class="hint">Sale abajo a la derecha, tal cual la escribas (hasta 3 líneas). Vacía = «A.»</div>'+stHtml(p);
       }
@@ -565,11 +565,13 @@ function move(id,d){ var i=ed.pieces.findIndex(function(p){return p.pid===id;}),
 function updWc(){ var w=$('wc'), p=ed.sel&&sel(ed.sel); if(w&&p) w.textContent=words(lines(p.bodyText))+' palabras · cada línea es un párrafo'; }
 
 function paperStyle(){ var t=THEMES[ed.theme]||THEMES.cumple; return '--parchment:'+t.bg+';background:'+t.bg+';color:#3a2412'; }
+var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function dateEs(s){ var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||''); return m?(+m[3])+' de '+MESES[+m[2]-1]+' de '+m[1]:''; }
 function fullPaper(p){
   var t=THEMES[ed.theme]||THEMES.cumple, st=p.style||DEFSTYLE, ls=lines(p.bodyText).map(function(x){return '<p>'+esc(x)+'</p>';}).join('')||'<p style="opacity:.55">Aquí irá tu texto…</p>';
   var sg=String(p.sign||'').split('\n').map(function(x){return x.trim();}).filter(Boolean).join('\n')||'A.';
   var at=' data-font="'+st.font+'" data-paper="'+st.paper+'"'+(st.ink?' data-ink="'+st.ink+'"':'')+(st.decor?' data-decor="'+st.decor+'"':'')+(st.sticker?' data-sticker="'+st.sticker+'"':'')+' data-size="'+st.size+'"'+(st.cap===false?' data-cap="off"':'');
-  return '<div class="full-paper cs"'+at+' style="'+paperStyle()+'"><p class="letter-postmark">'+(isB(ed)?'Cumpleaños '+(ed.year-2004):esc(ed.name||'Carta'))+'</p><h2 class="letter-title" style="color:'+t.ac+'">'+esc(p.title||(isB(ed)?(ed.year-2004)+' años':ed.name||'Título'))+'</h2><div class="letter-body">'+ls+'</div><p class="letter-sign">'+esc(sg).replace(/\n/g,'<br>')+'</p></div>';
+  return '<div class="full-paper cs"'+at+' style="'+paperStyle()+'"><p class="letter-postmark">'+dateEs(isB(ed)?(ed.year+'-08-28'):ed.date)+'</p>'+((p.title||isB(ed))?'<h2 class="letter-title" style="color:'+t.ac+'">'+esc(p.title||(ed.year-2004)+' años')+'</h2>':'')+'<div class="letter-body">'+ls+'</div><p class="letter-sign">'+esc(sg).replace(/\n/g,'<br>')+'</p></div>';
 }
 function drawPreview(){
   var box=$('pv'); if(!box) return;
@@ -602,7 +604,7 @@ function drawFecha(fb){
     h+='<div class="cap">Cuándo se abre</div><div class="item" style="cursor:default"><div class="ic em">🎂</div><span class="tx"><div class="t">28 de agosto de '+ed.year+'</div><div class="s">El cumpleaños de Bei · fecha fija</div></span></div>';
   } else {
     h+='<div class="cap">Qué es</div><label style="margin-top:0">Ocasión</label><select id="fOcc">'+Object.keys(OCC).map(function(k){return '<option value="'+k+'"'+(ed.occasion===k?' selected':'')+'>'+OCC[k].i+' '+OCC[k].n+'</option>';}).join('')+'</select>'+
-     '<div class="two"><div><label>Nombre</label><input id="fName" maxlength="60" value="'+esc(ed.name)+'" placeholder="Año Nuevo 2028"></div><div><label>Icono</label><input id="fIcon" maxlength="8" value="'+esc(ed.icon)+'" placeholder="🎆"></div></div>'+
+     '<div class="two"><div><label>Nombre del casillero</label><input id="fName" maxlength="60" value="'+esc(ed.name)+'" placeholder="Año Nuevo 2028"></div><div><label>Icono</label><input id="fIcon" maxlength="8" value="'+esc(ed.icon)+'" placeholder="🎆"></div></div>'+
      '<label>Fecha en que se abre</label><input id="fDate" type="date" value="'+esc(ed.date)+'">';
   }
   h+='<div class="cap">Estado</div><div class="stt"><button data-st="draft" class="'+(ed.status==='draft'?'on':'')+'"><i></i><span><b>Borrador</b><small>Bei no sabe nada de ella</small></span></button><button data-st="published" class="'+(ed.status==='published'?'on':'')+'"><i></i><span><b>Programada</b><small>'+(isB(ed)?'Se abre sola el 28 de agosto':'Aparece con cuenta atrás y se abre en su fecha')+'</small></span></button></div>';

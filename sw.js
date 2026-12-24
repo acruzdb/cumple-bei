@@ -1,7 +1,7 @@
 // Service worker: permite instalar la web y abrirla sin conexión.
 // Estrategia: primero la red (así las cartas nuevas llegan siempre) y,
 // si no hay conexión, lo último que se guardó.
-const CACHE = 'correo-bei-v8';
+const CACHE = 'correo-bei-v9';
 const CORE = [
   './', 'index.html', 'css/style.css', 'css/diseno.css', 'css/personaliza.css',
   'js/config.js', 'js/api.js', 'js/letters-data.js', 'js/special-data.js', 'js/sonido.js', 'js/script.js', 'js/mascota.js', 'js/mascota-svg.js',
