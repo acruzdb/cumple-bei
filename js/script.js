@@ -34,6 +34,7 @@ const letterPaperEl    = document.getElementById('letter-paper');
 const letterScrollEl   = document.getElementById('letter-scroll');
 const letterTitleEl    = document.getElementById('letter-title');
 const letterBodyEl     = document.getElementById('letter-body');
+const letterSignEl     = document.getElementById('letter-sign');
 const letterPostmarkEl = document.getElementById('letter-postmark');
 
 let toastTimer = null;
@@ -295,6 +296,7 @@ function showPiece(ctx, piece, backTo){
     letterPostmarkEl.textContent = ctx.postmark;
     letterTitleEl.textContent = piece.title || ctx.title;
     letterBodyEl.innerHTML = piece.body.map(p => `<p>${p}</p>`).join('');
+    letterSignEl.innerHTML = esc(piece.sign || 'A.').replace(/\n/g, '<br>');
     setStep(envelopeEl);
     sealEl.onclick = breakSeal;
   }

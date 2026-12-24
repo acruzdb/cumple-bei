@@ -100,7 +100,7 @@ const parsePieces = s => parseList(s).filter(p => p && PID.test(p.pid || '') && 
 const isComplete = p => (p.type === 'carta' ? Array.isArray(p.body) && p.body.length > 0 : !!p.photo);
 const pubPiece = p => ({
   pid: p.pid, type: p.type, title: p.title || '', text: p.text || '', orientation: p.orientation || 'horizontal',
-  body: p.type === 'carta' ? p.body : [], photo: p.type === 'postal' && !!p.photo,
+  body: p.type === 'carta' ? p.body : [], sign: p.type === 'carta' ? String(p.sign || '') : '', photo: p.type === 'postal' && !!p.photo,
 });
 const isOpen = (row, today) => row.status === 'published' && row.date <= today;
 const photoKey = (id, pid) => `photo:${id}:${pid}`;
@@ -151,13 +151,14 @@ function cleanPieces(input, existing) {
     seen.add(p.pid);
     if (p.type !== 'postal' && p.type !== 'carta') throw bad('Tipo de pieza no válido');
     const old = prev.get(p.pid);
-    const out = { pid: p.pid, type: p.type, title: '', text: '', orientation: 'horizontal', body: [], photo: false };
+    const out = { pid: p.pid, type: p.type, title: '', text: '', orientation: 'horizontal', body: [], sign: '', photo: false };
     if (p.type === 'postal') {
       out.text = String(p.text ?? '').trim().slice(0, 300);
       out.orientation = ORIENT.includes(p.orientation) ? p.orientation : 'horizontal';
       out.photo = !!(old && old.type === 'postal' && old.photo);
     } else {
       out.title = str(p.title, 120);
+      out.sign = String(p.sign ?? '').replace(/\r/g, '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3).join('\n').slice(0, 120);
       if (!Array.isArray(p.body) || p.body.length > 500) throw bad('El texto de la carta no es válido');
       out.body = p.body.map(x => String(x).slice(0, 5000)).filter(x => x.trim() !== '');
     }

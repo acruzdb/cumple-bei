@@ -103,6 +103,11 @@ nav#tabs button.on{color:var(--or2)}
 .pv .sheet h5{margin:0 0 5px;font-size:15px;padding-bottom:4px;border-bottom:1px solid rgba(74,47,24,.2)}
 .pv .sheet p{margin:0 0 5px}
 .pv .sheet:after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,var(--paper))}
+.full-paper{border-radius:8px;padding:22px 20px 20px;box-shadow:0 6px 16px rgba(74,47,24,.3);font-family:Georgia,"Times New Roman",serif;font-size:15.5px;line-height:1.6;color:#3a2412;margin-top:2px}
+.full-paper .pm{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.6;margin:0 0 4px}
+.full-paper h5{margin:0 0 14px;font-size:22px;line-height:1.2;padding-bottom:8px;border-bottom:1px solid rgba(74,47,24,.2);font-weight:700}
+.full-paper p{margin:0 0 1em}
+.full-paper .sg{margin:1.4em 0 0;text-align:right;font-family:'Snell Roundhand','Brush Script MT','Segoe Script',cursive;font-style:italic;font-size:26px;line-height:1.25;white-space:pre-line}
 .pv .note{flex:1;font-size:13px;color:#6b4a2b}
 .sw{display:flex;gap:12px;flex-wrap:wrap;margin:2px 2px 6px}
 .sw button{width:52px;height:52px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:22px;padding:0;background:#fff}
@@ -408,7 +413,7 @@ function newSpecial(){
 function clone(it, isNew){
   var c={id:it.id,kind:it.kind,year:it.year,date:it.date,name:it.name,icon:it.icon,occasion:it.occasion||'otras',theme:it.theme,seal:it.seal,status:it.status,isNew:!!isNew,dirty:!!isNew,tab:'piezas',sel:null,pieces:[]};
   c.pieces=it.pieces.map(function(p){ return {pid:p.pid,type:p.type,title:p.title||'',text:p.text||'',orientation:p.orientation||'horizontal',
-    bodyText:(p.body||[]).join('\n\n'),photo:!!p.photo,blob:null,url:null,removed:false}; });
+    bodyText:(p.body||[]).join('\n\n'),sign:p.sign||'',photo:!!p.photo,blob:null,url:null,removed:false}; });
   c.sel = c.pieces.length ? c.pieces[0].pid : null;
   if(!isB(it) && isNew) c.tab='fecha';
   return c;
@@ -461,7 +466,8 @@ function drawPieces(fb){
          '<label>Mensaje por detrás</label><textarea rows="3" maxlength="300" data-text="'+p.pid+'" placeholder="'+esc((POSTAL_DEFAULT[ed.theme]||POSTAL_DEFAULT.cumple).replace(/\n/g,' '))+'">'+esc(p.text)+'</textarea><div class="hint">Si lo dejas vacío, sale el saludo de siempre.</div>';
       } else {
         h+='<label>Título (opcional)</label><input maxlength="120" data-title="'+p.pid+'" value="'+esc(p.title)+'" placeholder="'+(isB(ed)?(ed.year-2004)+' años':esc(ed.name))+'">'+
-         '<label>Texto de la carta</label><textarea rows="12" data-body="'+p.pid+'" placeholder="Escribe aquí…">'+esc(p.bodyText)+'</textarea><div class="hint" id="wc"></div>';
+         '<label>Texto de la carta</label><textarea rows="12" data-body="'+p.pid+'" placeholder="Escribe aquí…">'+esc(p.bodyText)+'</textarea><div class="hint" id="wc"></div>'+
+         '<label>Firma (opcional)</label><textarea rows="2" maxlength="120" data-sign="'+p.pid+'" placeholder="A.">'+esc(p.sign)+'</textarea><div class="hint">Sale abajo a la derecha, tal cual la escribas (hasta 3 líneas). Vacía = «A.»</div>';
       }
       h+='<div class="tools"><button class="btn sec sm" data-up="'+p.pid+'" '+(i===0?'disabled':'')+'>↑ Subir</button><button class="btn sec sm" data-down="'+p.pid+'" '+(i===ed.pieces.length-1?'disabled':'')+'>↓ Bajar</button><button class="btn bad sm" data-del="'+p.pid+'">Quitar</button></div></div>';
     }
@@ -479,6 +485,7 @@ function bindPieces(fb){
   fb.querySelectorAll('[data-rmphoto]').forEach(function(b){ b.onclick=function(){ var p=sel(b.dataset.rmphoto); p.blob=null; p.url=null; p.removed=true; p.photo=false; ed.dirty=true; drawEditor(true); }; });
   fb.querySelectorAll('[data-ori]').forEach(function(g){ g.onclick=function(e){ var b=e.target.closest('button[data-o]'); if(!b) return; sel(g.dataset.ori).orientation=b.dataset.o; ed.dirty=true; drawEditor(true); }; });
   fb.querySelectorAll('[data-text]').forEach(function(t){ t.oninput=function(){ sel(t.dataset.text).text=t.value; ed.dirty=true; drawPreview(); }; });
+  fb.querySelectorAll('[data-sign]').forEach(function(t){ t.oninput=function(){ sel(t.dataset.sign).sign=t.value; ed.dirty=true; drawPreview(); }; });
   fb.querySelectorAll('[data-title]').forEach(function(t){ t.oninput=function(){ sel(t.dataset.title).title=t.value; ed.dirty=true; drawPreview(); }; });
   fb.querySelectorAll('[data-body]').forEach(function(t){ t.oninput=function(){ sel(t.dataset.body).bodyText=t.value; ed.dirty=true; drawPreview(); updWc(); }; });
   fb.querySelectorAll('[data-up]').forEach(function(b){ b.onclick=function(){ move(b.dataset.up,-1); }; });
@@ -487,7 +494,7 @@ function bindPieces(fb){
     var p=sel(b.dataset.del); if(!confirm('¿Quitar '+pName(p).toLowerCase()+'? '+(p.type==='postal'?'Su foto se borrará al guardar.':'Se perderá su texto.'))) return;
     ed.pieces=ed.pieces.filter(function(x){return x!==p;}); if(ed.sel===p.pid) ed.sel=null; ed.dirty=true; drawEditor(true); }; });
   fb.querySelectorAll('[data-add]').forEach(function(b){ b.onclick=function(){
-    var p={pid:pid(),type:b.dataset.add,title:'',text:'',orientation:'horizontal',bodyText:'',photo:false,blob:null,url:null,removed:false};
+    var p={pid:pid(),type:b.dataset.add,title:'',text:'',orientation:'horizontal',bodyText:'',sign:'',photo:false,blob:null,url:null,removed:false};
     ed.pieces.push(p); ed.sel=p.pid; ed.dirty=true; drawEditor(); }; });
 }
 function move(id,d){ var i=ed.pieces.findIndex(function(p){return p.pid===id;}), j=i+d; if(j<0||j>=ed.pieces.length) return;
@@ -495,6 +502,11 @@ function move(id,d){ var i=ed.pieces.findIndex(function(p){return p.pid===id;}),
 function updWc(){ var w=$('wc'), p=ed.sel&&sel(ed.sel); if(w&&p) w.textContent=words(lines(p.bodyText))+' palabras · cada línea es un párrafo'; }
 
 function paperStyle(){ var t=THEMES[ed.theme]||THEMES.cumple; return '--paper:'+t.bg+';background:'+t.bg+';color:#3a2412'; }
+function fullPaper(p){
+  var t=THEMES[ed.theme]||THEMES.cumple, ls=lines(p.bodyText).map(function(x){return '<p>'+esc(x)+'</p>';}).join('')||'<p style="opacity:.55">Aquí irá tu texto…</p>';
+  var sg=String(p.sign||'').split('\n').map(function(x){return x.trim();}).filter(Boolean).join('\n')||'A.';
+  return '<div class="full-paper" style="'+paperStyle()+'"><div class="pm">'+(isB(ed)?'Cumpleaños '+(ed.year-2004):esc(ed.name||'Carta'))+'</div><h5 style="color:'+t.ac+'">'+esc(p.title||(isB(ed)?(ed.year-2004)+' años':ed.name||'Título'))+'</h5>'+ls+'<div class="sg">'+esc(sg)+'</div></div>';
+}
 function drawPreview(){
   var box=$('pv'); if(!box) return;
   var p=(ed.sel&&sel(ed.sel)) || ed.pieces[0];
@@ -503,8 +515,7 @@ function drawPreview(){
   if(p.type==='postal'){
     box.innerHTML='<div class="pv"><div class="card'+(p.orientation==='vertical'?' v':'')+'"><div style="'+(hasImg(p)?"background-image:url('"+p.url+"')":'')+'"></div><p>'+esc(p.text||POSTAL_DEFAULT[ed.theme]||POSTAL_DEFAULT.cumple)+'</p></div><div class="note">Así se verá la postal en el móvil de Bei. Al tocarla, se da la vuelta y enseña el mensaje.</div></div>';
   } else {
-    var ls=lines(p.bodyText).slice(0,4).map(function(x){return '<p>'+esc(x)+'</p>';}).join('')||'<p style="opacity:.55">Aquí irá tu texto…</p>';
-    box.innerHTML='<div class="pv"><div class="sheet" style="'+paperStyle()+'"><h5 style="color:'+t.ac+'">'+esc(p.title||(isB(ed)?(ed.year-2004)+' años':ed.name||'Título'))+'</h5>'+ls+'</div></div>';
+    box.innerHTML=fullPaper(p);
   }
 }
 
@@ -579,7 +590,7 @@ function save(status){
   if(!ed.id) ed.id = uniqueId((slug(ed.name)||'carta') );
   var e=ed;
   var data={name:e.name,icon:e.icon,occasion:e.occasion,theme:e.theme,seal:e.seal,status:status||e.status,date:e.date,
-    pieces:e.pieces.map(function(p){ return {pid:p.pid,type:p.type,title:p.title,text:p.text,orientation:p.orientation,body:lines(p.bodyText)}; })};
+    pieces:e.pieces.map(function(p){ return {pid:p.pid,type:p.type,title:p.title,text:p.text,orientation:p.orientation,body:lines(p.bodyText),sign:p.sign||''}; })};
   return api('/api/admin/letters/'+e.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(){
     return e.pieces.reduce(function(chain,p){
       return chain.then(function(){
@@ -606,7 +617,7 @@ function duplicate(){
   var name=/\b20\d\d\b/.test(e.name) ? e.name.replace(/\b20\d\d\b/,String(y)) : e.name+' '+y;
   var copy={id:'',kind:'special',year:null,date:nd,name:name,icon:e.icon,occasion:e.occasion,theme:e.theme,seal:e.seal,status:'draft',pieces:[]};
   var c=clone(copy,true); c.id=uniqueId(slug(name));
-  c.pieces=e.pieces.map(function(p){ return {pid:pid(),type:p.type,title:p.title,text:p.text,orientation:p.orientation,bodyText:p.bodyText,photo:!!(p.blob||p.photo),blob:p.blob||null,url:p.url||null,removed:false}; });
+  c.pieces=e.pieces.map(function(p){ return {pid:pid(),type:p.type,title:p.title,text:p.text,orientation:p.orientation,bodyText:p.bodyText,sign:p.sign||'',photo:!!(p.blob||p.photo),blob:p.blob||null,url:p.url||null,removed:false}; });
   c.sel=c.pieces[0]&&c.pieces[0].pid; c.tab='fecha'; c.dirty=true;
   var missing=c.pieces.some(function(p){return p.type==='postal'&&p.photo&&!p.blob;});
   if(missing) toast('Espera a que carguen las fotos para copiarlas');
@@ -635,7 +646,8 @@ function drawReview(){
   var when= n>0 ? 'Se abrirá el <b>'+fmt(ed.date)+'</b><br>'+inDays(n)+' · hasta entonces nadie la ve' : '⚠️ La fecha <b>'+fmt(ed.date)+'</b> ya llegó: Bei la verá en cuanto la programes';
   $('rvS').textContent=title(ed);
   $('rvBody').innerHTML='<div class="rv"><div class="stack">'+imgs+(imgs?'':'')+(ca.length?'<em>✉️</em>':'')+'</div><div class="t" style="--paper:'+t.bg+'">'+(txt||'<span style="opacity:.6">Sin texto todavía</span>')+'</div></div><div style="margin-top:6px">'+rows+'</div>'+
-    (bad?'<div class="when warn">Las piezas incompletas <b>no se le enseñan</b> a Bei hasta que las termines.</div>':'')+'<div class="when'+(n>0?'':' warn')+'">'+when+'</div>';
+    (bad?'<div class="when warn">Las piezas incompletas <b>no se le enseñan</b> a Bei hasta que las termines.</div>':'')+'<div class="when'+(n>0?'':' warn')+'">'+when+'</div>'+
+    ca.filter(done).map(function(p,i){ return '<div class="cap">'+(ca.length>1?'Carta '+(i+1)+' completa':'Así se leerá')+'</div>'+fullPaper(p); }).join('');
   $('rvGo').textContent = (!ed.isNew && ed.status==='published') ? 'Actualizar' : 'Programar';
 }
 function ck(ok,label,val){ return '<div class="ck"><span class="d'+(ok?'':' no')+'">'+(ok?'✓':'!')+'</span><b>'+label+'</b><span>'+esc(val)+'</span></div>'; }

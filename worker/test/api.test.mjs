@@ -248,3 +248,15 @@ test('reiniciar pruebas: borra compañero y aperturas, deja cartas y regalos', a
   assert.equal((await (await call(env, '/api/admin/gifts', { headers: admin })).json()).gifts.length, 1);
   assert.equal((await data(env)).d.birthdays.length, 1);
 });
+
+test('firma de la carta: se guarda, se limpia y llega a Bei', async () => {
+  const env = makeEnv();
+  const c = { ...carta('cart0001', ['Hola']), sign: '  Con todo mi amor,  \n\n Ana  ' };
+  assert.equal((await put(env, 'y2026', { status: 'published', pieces: [c] })).status, 200);
+  const { d } = await data(env);
+  assert.equal(d.birthdays[0].pieces[0].sign, 'Con todo mi amor,\nAna');
+  const sinFirma = await put(env, 'y2027', { status: 'published', pieces: [carta('cart0002', ['x'])] });
+  assert.equal(sinFirma.status, 200);
+  const list = await (await call(env, '/api/admin/letters', { headers: admin })).json();
+  assert.equal(list.letters.find(l => l.id === 'y2027').pieces[0].sign, '');
+});
