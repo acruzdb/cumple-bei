@@ -365,7 +365,13 @@ function renderSet(){
   $('v-set').innerHTML='<div class="top"><div class="who"><h1>Ajustes</h1></div></div>'+
    '<div class="item"><div class="ic em">📅</div><span class="tx"><div class="t">Hoy para el servidor</div><div class="s">'+fmt(today)+' (hora de Madrid)</div></span></div>'+
    '<div class="item"><div class="ic em">🔑</div><span class="tx"><div class="t">Contraseñas</div><div class="s">Se cambian en GitHub, en los secretos del repositorio (ADMIN_PASSWORD y BEI_CODE).</div></span></div>'+
+   '<div class="item"><div class="ic em">🧹</div><span class="tx"><div class="t">Antes de dársela a Bei</div><div class="s">Borra lo que se guardó al probar tú: su compañero elegido y las cartas marcadas como abiertas. No toca cartas ni regalos.</div></span></div>'+
+   '<button class="btn bad wide" id="rst" style="margin-top:8px">Reiniciar pruebas</button>'+
    '<button class="btn sec wide" id="out" style="margin-top:14px">Cerrar sesión</button>';
+  $('rst').onclick=function(){
+    if(!confirm('¿Borrar el compañero guardado y las aperturas? Bei tendrá que elegir su compañero la primera vez.')) return;
+    api('/api/admin/reset-test',{method:'POST'}).then(function(){ toast('Pruebas reiniciadas ✓'); return load(); }).catch(function(e){ toast(e.message); });
+  };
   $('out').onclick=function(){ localStorage.removeItem('adm-pw'); pw=''; showApp(false); $('login').hidden=false; };
 }
 

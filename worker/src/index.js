@@ -356,6 +356,12 @@ async function route(req, env, url) {
       return json({ today, letters: results.map(adminRow) }, 200, req, env);
     }
 
+    /* Antes de dársela a Bei: borra lo que se ha generado probando (su compañero guardado y las aperturas) */
+    if (path === '/api/admin/reset-test' && req.method === 'POST') {
+      await env.DB.prepare('DELETE FROM pet WHERE space = ?').bind(SPACE).run();
+      await env.DB.prepare('DELETE FROM opens').run();
+      return json({ ok: true }, 200, req, env);
+    }
     if (path === '/api/admin/opens' && req.method === 'GET') {
       const { results } = await env.DB.prepare('SELECT id, pid, ts FROM opens ORDER BY ts DESC').all();
       return json({ opens: results }, 200, req, env);

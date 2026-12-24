@@ -232,3 +232,19 @@ test('regalos: solo llegan cuando toca y se gestionan desde el panel', async () 
   assert.equal((await (await call(env, '/api/admin/gifts', { headers: admin })).json()).gifts.length, 1);
   assert.equal((await call(env, '/api/admin/gifts')).status, 401);
 });
+
+test('reiniciar pruebas: borra compañero y aperturas, deja cartas y regalos', async () => {
+  const env = makeEnv();
+  await put(env, 'y2026', { status: 'published', pieces: [carta('cart0001', ['Hola'])] });
+  await call(env, '/api/admin/gifts/g1', { method: 'PUT', headers: { ...admin, 'Content-Type': 'application/json' }, body: JSON.stringify({ item: 'lazo', date: '2000-01-01' }) });
+  const { token } = await data(env);
+  const h = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  await call(env, '/api/pet', { method: 'PUT', headers: h, body: JSON.stringify({ pet: 'pato' }) });
+  await call(env, '/api/opened', { method: 'POST', headers: h, body: JSON.stringify({ id: 'y2026', pid: 'cart0001' }) });
+  assert.equal((await call(env, '/api/admin/reset-test', { method: 'POST' })).status, 401);
+  assert.equal((await call(env, '/api/admin/reset-test', { method: 'POST', headers: admin })).status, 200);
+  assert.equal((await (await call(env, '/api/pet', { headers: h })).json()).pet, null);
+  assert.equal((await (await call(env, '/api/admin/opens', { headers: admin })).json()).opens.length, 0);
+  assert.equal((await (await call(env, '/api/admin/gifts', { headers: admin })).json()).gifts.length, 1);
+  assert.equal((await data(env)).d.birthdays.length, 1);
+});
