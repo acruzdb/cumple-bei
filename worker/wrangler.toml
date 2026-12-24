@@ -24,4 +24,4 @@ id = "__KV_ID__"
 
 [vars]
 # Webs que pueden pedir cartas a este servidor (separadas por comas)
-ALLOWED_ORIGINS = "https://acruzdb.github.io"
+ALLOWED_ORIGINS = "https://acruzdb.github.io,https://appassets.androidplatform.net"
