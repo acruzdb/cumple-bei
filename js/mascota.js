@@ -4,9 +4,9 @@
   const START=new Date(2026,7,9);               // 9 de agosto de 2026: desde cuándo estáis juntos
   const PETS={
     planta:{n:'La plantita',d:'Crece de brote a flor',art:'una plantita',st:['Brote','Creciendo','Con capullo','En flor']},
-    pato:{n:'El patito',d:'Un patito mimoso',art:'un patito',st:['Recién llegado','Crecidito','Con su bufanda','Enamorado']},
+    pato:{n:'El patito',d:'Del huevo al pato adulto',art:'un patito',st:['Huevo','Rompiendo el cascarón','Patito','Pato adulto']},
     casita:{n:'Nuestra casita',d:'Se construye para los dos',art:'una casita',st:['Tienda','Cabaña','Casita con jardín','Hogar']},
-    bebe:{n:'El bebé',d:'Crece como un bebé de verdad',art:'un bebé',st:['Recién nacido','Sentadito','Primeros pasos','Ya es un peque']}
+    bebe:{n:'El bebé',d:'Toda una vida, de bebé a abuelo',art:'un bebé',st:['Bebé','Joven','Adulto','Anciano']}
   };
   const $=id=>document.getElementById(id);
   const svg=(p,s)=>(window.MASCOTAS_SVG&&MASCOTAS_SVG[p]&&MASCOTAS_SVG[p][s])||'';
@@ -43,6 +43,7 @@
     $('pet-next').onclick=go; i.onkeydown=e=>{ if(e.key==='Enter') go(); };
   }
   function stepPick(){
+    const PREV={planta:4,pato:3,casita:3,bebe:1};
     const cards=Object.keys(PETS).map(k=>'<button class="pet-opt'+(k===draft.pet?' on':'')+'" data-p="'+k+'" type="button"><span class="pet-opt-art">'+svg(k,2)+'</span><span><b>'+PETS[k].n+'</b><small>'+PETS[k].d+'</small></span></button>').join('');
     open('<h2>Elige a tu compañero</h2><p class="pet-l">Vivirá contigo en el buzón</p>'+cards+'<button class="pet-cta" id="pet-next" type="button">Seguir</button>');
     wrap().querySelectorAll('.pet-opt').forEach(b=>b.onclick=()=>{ draft.pet=b.dataset.p; wrap().querySelectorAll('.pet-opt').forEach(x=>x.classList.toggle('on',x===b)); });
@@ -66,20 +67,40 @@
     $('owner-name').textContent=v.name||'Bei';
     btn.hidden=false; btn.dataset.pet=v.pet; btn.innerHTML=art(v.pet,years());
   }
+  const FRASES=['Hoy me alegra que estés aquí.','Contigo todo es más bonito.','Eres mi parte favorita del día.','Gracias por cuidarme.','Hoy toca sonreír un poquito más.','Estoy creciendo gracias a ti.','Un día más juntos, un día mejor.','Me haces muy feliz.','Quédate un ratito conmigo.','Tienes algo bonito esperándote en el buzón.','Cada carta es un abrazo guardado.','Hoy es un buen día para quererse.','Te mando un abrazo enorme.','Nada me gusta más que verte llegar.'];
+  const DAY=86400000;
+  const ymd=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  const ayer=()=>ymd(new Date(Date.now()-DAY));
+  function streak(v){ return (v.mimo===today()||v.mimo===ayer())?(v.racha||0):0; }
+  function daysTogether(){ return Math.max(0,Math.floor((new Date()-START)/DAY)); }
+  function nextStage(y){
+    const need=[1,3,6][stage(y)-1]; if(need==null) return null;
+    const from=new Date(START.getFullYear()+(stage(y)===1?0:[0,1,3][stage(y)-1]),START.getMonth(),START.getDate());
+    const to=new Date(START.getFullYear()+need,START.getMonth(),START.getDate());
+    const total=to-from, pct=Math.max(0,Math.min(100,Math.round((new Date()-from)/total*100)));
+    const left=Math.max(0,Math.ceil((to-new Date())/DAY));
+    return {pct,left,to};
+  }
+  function leftText(n){ if(n>=60){ const m=Math.round(n/30.44); return m+' meses'; } return n+(n===1?' día':' días'); }
   function panel(){
     const v=load(); if(!v) return;
-    const y=years(), done=v.mimo===today();
-    open('<div class="pet-big" id="pet-stage" data-pet="'+v.pet+'">'+art(v.pet,y)+'</div><h2>'+esc(PETS[v.pet].n)+'</h2><p class="pet-l">'+esc(stageText(v.pet,y))+'</p>'+
-      '<p class="pet-txt">'+(done?'Hoy ya le has dado su mimo. Vuelve mañana.':'Hola, '+esc(v.name||'Bei')+'. ¿Le das un mimo?')+'</p>'+
-      '<button class="pet-cta" id="pet-mimo" type="button"'+(done?' disabled':'')+'>'+(done?'Mimo de hoy ✓':'Dar un mimo 💛')+'</button>'+
-      '<button class="pet-back" id="pet-change" type="button">Cambiar de compañero</button><button class="pet-back" id="pet-close" type="button">Cerrar</button>');
+    const y=years(), P=PETS[v.pet], done=v.mimo===today(), nx=nextStage(y), st=stage(y);
+    const bar=nx?('<div class="pet-next"><b>Siguiente etapa: '+esc(P.st[st].toLowerCase())+'</b><div class="pet-bar"><i style="width:'+nx.pct+'%"></i></div><span>Dentro de '+leftText(nx.left)+'</span></div>')
+      :'<div class="pet-next"><b>Etapa final</b><div class="pet-bar"><i style="width:100%"></i></div><span>'+(y>=9?'Ya brilla por vuestros '+(y+1)+' años juntos':'Ya ha crecido del todo')+'</span></div>';
+    open('<p class="pet-top">Tu compañero</p><h2>'+esc(P.n)+'</h2>'+
+      '<div class="pet-big" id="pet-stage" data-pet="'+v.pet+'">'+art(v.pet,y)+'<div class="pet-say" id="pet-say"></div></div>'+
+      '<div class="pet-stats"><div><b>'+daysTogether()+'</b><small>días juntos</small></div><div><b id="pet-rc">'+streak(v)+'</b><small>mimos seguidos</small></div><div><b>'+st+'/4</b><small>etapa · '+esc(P.st[st-1].toLowerCase())+'</small></div></div>'+bar+
+      '<button class="pet-cta pet-cta-h" id="pet-mimo" type="button"'+(done?' disabled':'')+'>'+(done?'Mimo de hoy ✓':'💛 Dar un mimo')+'</button>'+
+      '<div class="pet-row"><button class="pet-sec" id="pet-change" type="button">🔄 Cambiar</button><button class="pet-sec" id="pet-close" type="button">Cerrar</button></div>');
     $('pet-close').onclick=close;
-    $('pet-change').onclick=()=>{ draft={name:v.name,pet:v.pet}; stepPick(); const n=$('pet-next'); n.onclick=()=>{ const p=draft.pet; const w=load()||{}; w.pet=p; save(w); close(); apply(); }; };
-    const st=$('pet-stage'); st.onclick=()=>{ st.classList.remove('boing'); void st.offsetWidth; st.classList.add('boing'); };
+    $('pet-change').onclick=()=>{ draft={name:v.name,pet:v.pet}; stepPick(); const n=$('pet-next'); n.onclick=()=>{ const w=load()||{}; w.pet=draft.pet; save(w); close(); apply(); }; };
+    const stg=$('pet-stage'); stg.onclick=()=>{ stg.classList.remove('boing'); void stg.offsetWidth; stg.classList.add('boing'); };
+    const say=$('pet-say'); if(done){ say.textContent=FRASES[(v.fi||0)%FRASES.length]; say.classList.add('on'); }
     const m=$('pet-mimo'); if(m) m.onclick=()=>{
-      v.mimo=today(); save(v);
-      const s=$('pet-stage'); for(let i=0;i<7;i++){ const h=document.createElement('i'); h.className='pet-heart'; h.textContent='💛'; h.style.left=(20+Math.random()*60)+'%'; h.style.animationDelay=(i*90)+'ms'; s.appendChild(h); }
-      s.classList.add('boing'); m.disabled=true; m.textContent='Mimo de hoy ✓';
+      const w=load()||v; w.racha=(w.mimo===ayer()?(w.racha||0):0)+1; w.mimo=today(); w.fi=Math.floor(Math.random()*FRASES.length); save(w);
+      for(let i=0;i<7;i++){ const h=document.createElement('i'); h.className='pet-heart'; h.textContent='💛'; h.style.left=(20+Math.random()*60)+'%'; h.style.animationDelay=(i*90)+'ms'; stg.appendChild(h); }
+      stg.classList.remove('boing'); void stg.offsetWidth; stg.classList.add('boing');
+      say.textContent=FRASES[w.fi]; say.classList.add('on'); $('pet-rc').textContent=w.racha; m.disabled=true; m.textContent='Mimo de hoy ✓';
     };
   }
   function init(){
