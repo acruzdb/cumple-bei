@@ -310,6 +310,7 @@ postcardFlipEl.addEventListener('click', () => {
     Sound.play('flip');
     postcardFlipEl.classList.add('is-flipped');
     markRead(pieceKey(current.ctx, current.piece));
+    Api.opened(current.ctx.key, current.piece.pid);
     postcardHintEl.textContent = current.backTo === 'table' ? 'Tócala de nuevo para volver a la mesa' : 'Tócala de nuevo para volver al buzón';
     return;
   }
@@ -328,6 +329,7 @@ function breakSeal(){
     letterPaperEl.style.setProperty('--h', letterPaperEl.querySelector('.scroll-sheet').offsetHeight + 'px');
     Sound.play('paper');
     markRead(pieceKey(current.ctx, current.piece));
+    Api.opened(current.ctx.key, current.piece.pid);
     letterPaperEl.classList.add('unroll');
     setStep(letterPaperEl);
     letterScrollEl.scrollTop = 0;
@@ -831,3 +833,22 @@ gateForm.addEventListener('submit', async e => {
 const booted = Api.boot();
 runLoader(booted);
 booted.then(handleBoot);
+
+/* ---------------- Rincón de recuerdos: una medalla por cada carta que ya se puede abrir ---------------- */
+window.showMemories = function(){
+  const items = [];
+  LETTERS.filter(l => l.unlocked && (l.pieces || []).length).forEach(l => items.push({ label: String(l.year), sub: `${l.age} años`, ctx: () => ctxOfBirthday(l) }));
+  SPECIAL.filter(s => s.unlocked && (s.pieces || []).length).forEach(s => items.push({ label: s.icon || '💌', sub: s.name, ctx: () => ctxOfSpecial(s) }));
+  const e = Mascota.esc;
+  const shelf = items.length
+    ? '<div class="mem-shelf">' + items.map((it, i) => `<button class="mem-medal" data-i="${i}" type="button"><b>${e(it.label)}</b><small>${e(it.sub)}</small></button>`).join('') + '</div>'
+    : '<p class="pet-txt">Aquí irán apareciendo las cartas que vayas recibiendo.</p>';
+  Mascota.open('<p class="pet-top">Tu estantería</p><h2>Rincón de recuerdos</h2><p class="pet-l">Toca una medalla para volver a abrir su carta</p>' + shelf +
+    '<div class="pet-row"><button class="pet-sec" id="mem-back" type="button">← Volver</button></div>');
+  document.getElementById('mem-back').onclick = () => Mascota.panel();
+  document.querySelectorAll('.mem-medal').forEach(b => b.onclick = () => {
+    const it = items[Number(b.dataset.i)];
+    Mascota.close();
+    setTimeout(() => openCollection(it.ctx()), 250);
+  });
+};

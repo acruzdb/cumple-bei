@@ -174,3 +174,61 @@ test('un cambio de código invalida las sesiones antiguas', async () => {
   env.BEI_CODE = 'otro-codigo';
   assert.equal((await call(env, '/api/data', { headers: { Authorization: 'Bearer ' + token } })).status, 401);
 });
+
+test('aperturas: se anotan una vez, avisan por ntfy y el panel las lista', async () => {
+  const avisos = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { avisos.push([String(u), o && o.body]); return new Response('ok'); };
+  try {
+    const env = makeEnv({ NTFY_TOPIC: 'mi-tema' });
+    await put(env, 'y2026', { status: 'published', pieces: [carta('cart0001', ['Hola'])] });
+    await put(env, 'ano-nuevo', { name: 'Fin de año', date: '2999-12-31', status: 'published', pieces: [carta('cart0002', ['Futuro'])] });
+    const { token } = await data(env);
+    const h = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+    const open = b => call(env, '/api/opened', { method: 'POST', headers: h, body: JSON.stringify(b) });
+    assert.equal((await call(env, '/api/opened', { method: 'POST', body: '{}' })).status, 401);
+    const r1 = await (await open({ id: 'y2026', pid: 'cart0001' })).json();
+    assert.equal(r1.fresh, true);
+    assert.equal((await (await open({ id: 'y2026', pid: 'cart0001' })).json()).fresh, false, 'la segunda vez no avisa');
+    assert.equal(avisos.length, 1);
+    assert.match(avisos[0][0], /ntfy\.sh\/mi-tema/);
+    assert.equal((await open({ id: 'ano-nuevo', pid: 'cart0002' })).status, 404, 'no se puede abrir lo que aún no toca');
+    assert.equal((await open({ id: 'y2026', pid: 'noexiste' })).status, 404);
+    const list = await (await call(env, '/api/admin/opens', { headers: admin })).json();
+    assert.equal(list.opens.length, 1);
+    assert.equal(list.opens[0].id, 'y2026');
+    assert.equal((await call(env, '/api/admin/opens')).status, 401);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('compañero: se guarda y se limpia en el servidor', async () => {
+  const env = makeEnv();
+  const { token } = await data(env);
+  const h = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  assert.equal((await (await call(env, '/api/pet', { headers: h })).json()).pet, null);
+  assert.equal((await call(env, '/api/pet')).status, 401);
+  assert.equal((await call(env, '/api/pet', { method: 'PUT', headers: h, body: JSON.stringify({ pet: 'dragon' }) })).status, 400);
+  const ok = await call(env, '/api/pet', { method: 'PUT', headers: h, body: JSON.stringify({ pet: 'pato', name: 'Bei', racha: 4, best: 9, mimos: 30, wear: 'gafas', mimo: '2026-12-24', hack: 'x' }) });
+  assert.equal(ok.status, 200);
+  const got = (await (await call(env, '/api/pet', { headers: h })).json()).pet;
+  assert.equal(got.pet, 'pato'); assert.equal(got.best, 9); assert.equal(got.wear, 'gafas'); assert.equal(got.hack, undefined);
+  await call(env, '/api/pet', { method: 'PUT', headers: h, body: JSON.stringify({ pet: 'pato', wear: 'inventado' }) });
+  assert.equal((await (await call(env, '/api/pet', { headers: h })).json()).pet.wear, '');
+});
+
+test('regalos: solo llegan cuando toca y se gestionan desde el panel', async () => {
+  const env = makeEnv();
+  const gift = (id, b) => call(env, '/api/admin/gifts/' + id, { method: 'PUT', headers: { ...admin, 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  assert.equal((await gift('g1', { item: 'sombrero-raro' })).status, 400);
+  assert.equal((await gift('g1', { item: 'gorro-navidad', note: 'Para Navidad', date: '2000-01-01' })).status, 200);
+  assert.equal((await gift('g2', { item: 'gafas', note: 'Futuro', date: '2999-01-01' })).status, 200);
+  assert.equal((await gift('g3', { item: 'lazo', date: 'ayer' })).status, 400);
+  const { d } = await data(env);
+  assert.deepEqual(d.gifts.map(g => g.id), ['g1'], 'el regalo futuro no llega');
+  assert.equal(d.gifts[0].note, 'Para Navidad');
+  const list = await (await call(env, '/api/admin/gifts', { headers: admin })).json();
+  assert.equal(list.gifts.length, 2);
+  assert.equal((await call(env, '/api/admin/gifts/g2', { method: 'DELETE', headers: admin })).status, 200);
+  assert.equal((await (await call(env, '/api/admin/gifts', { headers: admin })).json()).gifts.length, 1);
+  assert.equal((await call(env, '/api/admin/gifts')).status, 401);
+});

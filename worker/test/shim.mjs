@@ -18,7 +18,7 @@ export function makeEnv(extra = {}, { legacy = false } = {}) {
         bind(...a) { args = a; return st; },
         async all() { return { results: db.prepare(sql).all(...args) }; },
         async first() { return db.prepare(sql).get(...args) ?? null; },
-        async run() { db.prepare(sql).run(...args); return { success: true }; },
+        async run() { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: Number(r.changes) } }; },
       };
       return st;
     },

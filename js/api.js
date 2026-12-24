@@ -19,11 +19,13 @@ const Api = (function () {
   function photoUrl(id, pid) { return url('/api/photo/' + encodeURIComponent(id) + '/' + encodeURIComponent(pid) + '?t=' + encodeURIComponent(token)); }
 
   let today = '';
+  let gifts = [];
 
   /* vuelca lo que manda el servidor en LETTERS y SPECIAL */
   function apply(data) {
     if (!data || data.v !== 2) throw new Error('formato antiguo');
     today = data.today || '';
+    gifts = Array.isArray(data.gifts) ? data.gifts : [];
     LETTERS.forEach(l => {
       l.key = 'y' + l.year; l.unlocked = false; l.pieces = []; delete l.theme; delete l.seal;
     });
@@ -80,5 +82,21 @@ const Api = (function () {
     return load();
   }
 
-  return { boot, login, load, photo: (key, pid) => photos[key + '/' + pid] || null, today: () => today };
+  const authHeaders = () => ({ Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' });
+  /* anota en el servidor que se ha abierto una pieza (fire-and-forget; si no hay red no pasa nada) */
+  function opened(id, pid) {
+    try { fetch(url('/api/opened'), { method: 'POST', headers: authHeaders(), body: JSON.stringify({ id, pid }) }).catch(() => {}); } catch (e) {}
+  }
+  async function getPet() {
+    try {
+      const r = await fetch(url('/api/pet'), { headers: authHeaders() });
+      if (!r.ok) return undefined;
+      return (await r.json()).pet || null;
+    } catch (e) { return undefined; }
+  }
+  function putPet(pet) {
+    try { fetch(url('/api/pet'), { method: 'PUT', headers: authHeaders(), body: JSON.stringify(pet) }).catch(() => {}); } catch (e) {}
+  }
+
+  return { boot, login, load, opened, getPet, putPet, gifts: () => gifts, photo: (key, pid) => photos[key + '/' + pid] || null, today: () => today };
 })();

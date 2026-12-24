@@ -157,6 +157,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   <section id="v-home"></section>
   <section id="v-bday" hidden></section>
   <section id="v-spec" hidden></section>
+  <section id="v-gift" hidden></section>
   <section id="v-set" hidden></section>
 </div>
 <button id="fab" hidden aria-label="Añadir">+</button>
@@ -164,6 +165,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   <button data-t="home" class="on"><span>🏠</span>Inicio</button>
   <button data-t="bday"><span>🎂</span>Cumpleaños</button>
   <button data-t="spec"><span>💌</span>Especiales</button>
+  <button data-t="gift"><span>🎁</span>Regalos</button>
   <button data-t="set"><span>⚙️</span>Ajustes</button>
 </nav>
 
@@ -224,6 +226,13 @@ var OCC = {
 var POSTAL_DEFAULT = {cumple:'Feliz cumpleaños,\npreciosa','ano-nuevo':'Feliz año nuevo,\npreciosa','san-valentin':'Feliz San Valentín,\npreciosa',navidad:'Feliz Navidad,\npreciosa',aniversario:'Feliz aniversario,\npreciosa'};
 var pw = localStorage.getItem('adm-pw') || '';
 var letters = [], today = '', tab = 'home', ed = null, reviewing = false;
+var opens = [], gifts = [];
+var GITEMS = {'gorro-navidad':['🎅','Gorro de Navidad'],'gorro-fiesta':['🥳','Gorro de fiesta'],'gafas':['🕶️','Gafas de sol'],'corona-flores':['🌸','Corona de flores'],'lazo':['🎀','Lazo']};
+function openedAt(it){ // última pieza abierta de esta carta
+  var ts = opens.filter(function(o){ return o.id===it.id; }).map(function(o){ return o.ts; });
+  return ts.length ? Math.min.apply(null, ts) : 0;
+}
+function fmtTs(ts){ var d=new Date(ts); return d.toLocaleDateString('es-ES',{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}); }
 
 /* ---------- utilidades ---------- */
 function toast(t){ var m=$('msg'); m.textContent=t; m.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(function(){m.classList.remove('on');},2800); }
@@ -266,18 +275,21 @@ function piecesText(it){
 function iconOf(it){ return isB(it) ? '<div class="ic">'+(it.year-2004)+'</div>' : '<div class="ic em">'+esc(it.icon||'💌')+'</div>'; }
 function itemRow(it){
   var st=stateOf(it), n=daysTo(it.date);
-  return '<button class="item" data-open="'+esc(it.id)+'">'+iconOf(it)+'<span class="tx"><div class="t">'+esc(title(it))+'</div><div class="s">'+fmt(it.date)+' · '+piecesText(it)+(n>0?' · '+inDays(n):'')+'</div></span><span class="chip '+st.c+'">'+esc(st.t)+'</span></button>';
+  return '<button class="item" data-open="'+esc(it.id)+'">'+iconOf(it)+'<span class="tx"><div class="t">'+esc(title(it))+'</div><div class="s">'+fmt(it.date)+' · '+piecesText(it)+(n>0?' · '+inDays(n):'')+(openedAt(it)?' · 👀 la abrió '+fmtTs(openedAt(it)):'')+'</div></span><span class="chip '+(openedAt(it)?'ok':st.c)+'">'+esc(openedAt(it)?'Leída ✓':st.t)+'</span></button>';
 }
 
 /* ---------- pantallas ---------- */
 function load(){
-  return api('/api/admin/letters').then(function(r){ letters=r.letters; today=r.today; showApp(true); render(); });
+  return api('/api/admin/letters').then(function(r){
+    letters=r.letters; today=r.today; showApp(true); render();
+    return Promise.all([api('/api/admin/opens').catch(function(){return {opens:[]};}), api('/api/admin/gifts').catch(function(){return {gifts:[]};})]);
+  }).then(function(x){ opens=x[0].opens||[]; gifts=x[1].gifts||[]; render(); });
 }
 function render(){
-  ['home','bday','spec','set'].forEach(function(t){ $('v-'+t).hidden = t!==tab; });
+  ['home','bday','spec','gift','set'].forEach(function(t){ $('v-'+t).hidden = t!==tab; });
   document.querySelectorAll('#tabs button').forEach(function(b){ b.classList.toggle('on', b.dataset.t===tab); });
   $('fab').hidden = !(tab==='home'||tab==='bday'||tab==='spec');
-  if(tab==='home') renderHome(); else if(tab==='bday') renderBday(); else if(tab==='spec') renderSpec(); else renderSet();
+  if(tab==='home') renderHome(); else if(tab==='bday') renderBday(); else if(tab==='spec') renderSpec(); else if(tab==='gift') renderGifts(); else renderSet();
 }
 function bindOpen(root){
   root.querySelectorAll('[data-open]').forEach(function(b){ b.onclick=function(){ openEditor(letters.find(function(x){return x.id===b.dataset.open;})); }; });
@@ -302,6 +314,11 @@ function renderHome(){
   h+='<div class="stats"><div class="stat"><b>'+bw+'<i>/79</i></b><span>Cumpleaños escritos</span></div><div class="stat"><b>'+sp+'</b><span>Especiales programadas</span></div><div class="stat"><b>'+dr+'</b><span>Borradores</span></div></div>';
   var need=letters.filter(function(x){return x!==up && (x.status==='draft'||problems(x).length) && x.date>=today;}).sort(function(a,b){return a.date<b.date?-1:1;}).slice(0,6);
   h+='<h3 class="sec">Necesita atención</h3>'+(need.length?need.map(itemRow).join(''):'<div class="empty">Todo en orden ✓</div>');
+  var rec=opens.slice(0,5);
+  h+='<h3 class="sec">Lo último que ha abierto Bei</h3>'+(rec.length?rec.map(function(o){
+    var it=letters.find(function(x){return x.id===o.id;}), p=it&&it.pieces.find(function(q){return q.pid===o.pid;});
+    return '<div class="item"><div class="ic em">👀</div><span class="tx"><div class="t">'+esc(it?title(it):o.id)+(p?' · '+(p.type==='carta'?'carta':'postal'):'')+'</div><div class="s">'+fmtTs(o.ts)+'</div></span></div>';
+  }).join(''):'<div class="empty">Aún no ha abierto nada.</div>');
   $('v-home').innerHTML=h; bindOpen($('v-home'));
 }
 function renderBday(){
@@ -319,6 +336,30 @@ function renderSpec(){
     h+='<div class="folder"><h4>'+OCC[oc].i+' '+OCC[oc].n+' <span class="hint">· '+its.length+'</span></h4>'+its.map(itemRow).join('')+'</div>';
   });
   $('v-spec').innerHTML=h; bindOpen($('v-spec'));
+}
+function renderGifts(){
+  var h='<div class="top"><div class="who"><h1>Regalos</h1><small>Accesorios para el compañero de Bei</small></div><div class="logo">🎁</div></div>';
+  h+='<h3 class="sec">Nuevo regalo</h3><div class="stt" id="gItems">'+Object.keys(GITEMS).map(function(k,i){
+    return '<button data-k="'+k+'"'+(i===0?' class="on"':'')+'><i></i><span><b>'+GITEMS[k][0]+' '+GITEMS[k][1]+'</b></span></button>';}).join('')+'</div>';
+  h+='<label>Mensaje (opcional)</label><input id="gNote" maxlength="140" placeholder="Para que no pase frío esta Navidad">'+
+     '<label>Se lo entrega el día</label><input id="gDate" type="date" value="'+esc(today)+'">'+
+     '<button class="btn wide" id="gSend" style="margin-top:14px">Regalar 🎁</button>';
+  h+='<h3 class="sec">Entregados y programados</h3>'+(gifts.length?gifts.map(function(g){
+    var I=GITEMS[g.item]||['🎁',g.item], fut=g.date>today;
+    return '<div class="item"><div class="ic em">'+I[0]+'</div><span class="tx"><div class="t">'+esc(I[1])+'</div><div class="s">'+fmt(g.date)+(g.note?' · «'+esc(g.note)+'»':'')+'</div></span><span class="chip '+(fut?'':'ok')+'">'+(fut?'Programado':'Entregado')+'</span><button class="btn bad sm" data-gdel="'+esc(g.id)+'">✕</button></div>';
+  }).join(''):'<div class="empty">Todavía no le has regalado nada.</div>');
+  $('v-gift').innerHTML=h;
+  var sel='gorro-navidad'; sel=Object.keys(GITEMS)[0];
+  $('v-gift').querySelectorAll('#gItems button').forEach(function(b){ b.onclick=function(){ sel=b.dataset.k; $('v-gift').querySelectorAll('#gItems button').forEach(function(x){x.classList.toggle('on',x===b);}); }; });
+  $('gSend').onclick=function(){
+    var id='g'+Date.now().toString(36);
+    api('/api/admin/gifts/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:sel,note:$('gNote').value.trim(),date:$('gDate').value||today})})
+      .then(function(){ toast('Regalo guardado 🎁'); return load(); }).catch(function(e){ toast(e.message); });
+  };
+  $('v-gift').querySelectorAll('[data-gdel]').forEach(function(b){ b.onclick=function(){
+    if(!confirm('¿Quitar este regalo?')) return;
+    api('/api/admin/gifts/'+b.dataset.gdel,{method:'DELETE'}).then(function(){ return load(); }).catch(function(e){ toast(e.message); });
+  }; });
 }
 function renderSet(){
   $('v-set').innerHTML='<div class="top"><div class="who"><h1>Ajustes</h1></div></div>'+

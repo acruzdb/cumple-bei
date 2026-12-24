@@ -19,6 +19,8 @@ const OCCASIONS = ['ano-nuevo', 'san-valentin', 'aniversario', 'navidad', 'otras
 const STATUSES = ['draft', 'published'];
 const PID = /^[a-z0-9]{4,12}$/;
 const MAX_PIECES = 10;
+const GIFT_ITEMS = ['gorro-navidad', 'gorro-fiesta', 'gafas', 'corona-flores', 'lazo'];
+const PETS = ['planta', 'pato', 'casita', 'bebe'];
 
 /* ---------- utilidades ---------- */
 export const todayMadrid = () => new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(new Date());
@@ -107,6 +109,9 @@ const photoKey = (id, pid) => `photo:${id}:${pid}`;
 const migrated = new WeakSet();
 async function ensureSchema(env) {
   if (migrated.has(env.DB)) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS opens (id TEXT NOT NULL, pid TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (id, pid))').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS pet (space TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS gifts (id TEXT PRIMARY KEY, space TEXT NOT NULL DEFAULT \'bei\', item TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', date TEXT NOT NULL, created INTEGER NOT NULL)').run();
   const { results: cols } = await env.DB.prepare('PRAGMA table_info(letters)').all();
   const have = new Set(cols.map(c => c.name));
   if (!have.has('pieces')) await env.DB.prepare('ALTER TABLE letters ADD COLUMN pieces TEXT').run();
@@ -273,7 +278,51 @@ async function route(req, env, url) {
         });
       }
     }
-    return json({ v: 2, today, birthdays, special }, 200, req, env);
+    const { results: giftRows } = await env.DB.prepare('SELECT id, item, note, date FROM gifts WHERE space = ? AND date <= ? ORDER BY date').bind(SPACE, today).all();
+    return json({ v: 2, today, birthdays, special, gifts: giftRows }, 200, req, env);
+  }
+
+  /* --- Bei: ha abierto una carta (se anota y, si hay aviso configurado, se avisa) --- */
+  if (path === '/api/opened' && req.method === 'POST') {
+    if (!(await isBei(req, url, env))) return json({ error: 'No autorizado' }, 401, req, env);
+    await ensureSchema(env);
+    const b = await req.json().catch(() => ({}));
+    const id = String(b.id || ''), pid = String(b.pid || '');
+    const row = /^[a-z0-9-]{1,40}$/.test(id) && PID.test(pid) ? await getRow(env, id) : null;
+    if (!row || !isOpen(row, today) || !parsePieces(row.pieces).some(p => p.pid === pid)) return json({ error: 'No encontrada' }, 404, req, env);
+    const r = await env.DB.prepare('INSERT OR IGNORE INTO opens (id, pid, ts) VALUES (?, ?, ?)').bind(id, pid, Date.now()).run();
+    const fresh = (r.meta && r.meta.changes) > 0 || r.changes > 0;
+    if (fresh && env.NTFY_TOPIC) {
+      const label = row.kind === 'birthday' ? `el cumpleaños de ${row.year}` : `«${row.name}»`;
+      try {
+        await fetch('https://ntfy.sh/' + encodeURIComponent(env.NTFY_TOPIC), {
+          method: 'POST', body: `Bei ha abierto ${label} 💌`, signal: AbortSignal.timeout(3000),
+        });
+      } catch { /* el aviso es opcional */ }
+    }
+    return json({ ok: true, fresh }, 200, req, env);
+  }
+
+  /* --- Bei: su compañero (se guarda aquí para no perderlo si cambia de móvil) --- */
+  if (path === '/api/pet' && (req.method === 'GET' || req.method === 'PUT')) {
+    if (!(await isBei(req, url, env))) return json({ error: 'No autorizado' }, 401, req, env);
+    await ensureSchema(env);
+    if (req.method === 'GET') {
+      const row = await env.DB.prepare('SELECT data FROM pet WHERE space = ?').bind(SPACE).first();
+      return json({ pet: row ? JSON.parse(row.data) : null }, 200, req, env);
+    }
+    const b = await req.json().catch(() => null);
+    if (!b || !PETS.includes(b.pet)) throw bad('Compañero no válido');
+    const num = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+    const clean = {
+      pet: b.pet, name: String(b.name || 'Bei').slice(0, 24), mimo: String(b.mimo || '').slice(0, 12),
+      racha: num(b.racha, 100000), best: num(b.best, 100000), mimos: num(b.mimos, 1000000), fi: num(b.fi, 1000),
+      wear: GIFT_ITEMS.includes(b.wear) ? b.wear : '', u: num(b.u, 1e15),
+      seen: (Array.isArray(b.seen) ? b.seen : []).map(x => String(x).slice(0, 40)).filter(x => /^[a-z0-9-]+$/.test(x)).slice(-60),
+    };
+    await env.DB.prepare('INSERT INTO pet (space, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(space) DO UPDATE SET data = ?2, updated_at = ?3')
+      .bind(SPACE, JSON.stringify(clean), Date.now()).run();
+    return json({ ok: true }, 200, req, env);
   }
 
   /* --- Bei: foto de una postal --- */
@@ -305,6 +354,29 @@ async function route(req, env, url) {
     if (path === '/api/admin/letters' && req.method === 'GET') {
       const { results } = await env.DB.prepare('SELECT * FROM letters WHERE space = ? ORDER BY date').bind(SPACE).all();
       return json({ today, letters: results.map(adminRow) }, 200, req, env);
+    }
+
+    if (path === '/api/admin/opens' && req.method === 'GET') {
+      const { results } = await env.DB.prepare('SELECT id, pid, ts FROM opens ORDER BY ts DESC').all();
+      return json({ opens: results }, 200, req, env);
+    }
+    if (path === '/api/admin/gifts' && req.method === 'GET') {
+      const { results } = await env.DB.prepare('SELECT id, item, note, date, created FROM gifts WHERE space = ? ORDER BY date DESC').bind(SPACE).all();
+      return json({ today, gifts: results }, 200, req, env);
+    }
+    const mGift = path.match(/^\/api\/admin\/gifts\/([a-z0-9-]{1,40})$/);
+    if (mGift && req.method === 'PUT') {
+      const b = await req.json().catch(() => null);
+      if (!b || !GIFT_ITEMS.includes(b.item)) throw bad('Accesorio no válido');
+      const d = String(b.date || today);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) throw bad('La fecha debe ser AAAA-MM-DD');
+      await env.DB.prepare('INSERT INTO gifts (id, space, item, note, date, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(id) DO UPDATE SET item = ?3, note = ?4, date = ?5')
+        .bind(mGift[1], SPACE, b.item, String(b.note || '').slice(0, 140), d, Date.now()).run();
+      return json({ ok: true }, 200, req, env);
+    }
+    if (mGift && req.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM gifts WHERE id = ? AND space = ?').bind(mGift[1], SPACE).run();
+      return json({ ok: true }, 200, req, env);
     }
 
     const mLetter = path.match(/^\/api\/admin\/letters\/([a-z0-9-]+)$/);

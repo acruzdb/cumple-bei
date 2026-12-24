@@ -580,3 +580,26 @@ button.cal-d{ cursor:pointer; touch-action:manipulation; }
 .pet-cta-h:disabled{background:#d9b690}
 .pet-row{display:flex;gap:8px;margin-top:8px}
 .pet-sec{flex:1;font:inherit;font-size:14px;background:#fffdf8;border:2px solid #ecd6bb;border-radius:99px;padding:10px;color:#6b4a2b}
+
+/* Rincón de recuerdos */
+.mem-shelf{display:flex;flex-wrap:wrap;gap:12px 10px;justify-content:center;padding:16px 10px;margin:6px 0 12px;border-radius:20px;background:linear-gradient(180deg,#e9c48a,#c68a4e);box-shadow:inset 0 6px 14px rgba(74,47,24,.3)}
+.mem-medal{width:84px;font:inherit;background:none;border:0;padding:0;color:#fff6e2;text-align:center}
+.mem-medal b{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 4px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff3b0,#e8b43a 60%,#a8741a);box-shadow:0 4px 8px rgba(74,47,24,.4);color:#6b4208;font-size:17px}
+.mem-medal small{display:block;font-size:11.5px;line-height:1.2}
+.mem-medal:active b{transform:scale(.94)}
+
+/* armario y regalos */
+.acc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0 4px}
+.acc-cell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border:2px solid #f1d3a3;background:#fff8ec;border-radius:16px;font:inherit;color:#5a3a1a;cursor:pointer}
+.acc-cell.on{border-color:#e2711d;background:#ffecd0}
+.acc-cell.lock{opacity:.7}
+.acc-cell:disabled{cursor:default}
+.acc-cell b{font-size:.82rem}
+.acc-cell small{font-size:.7rem;opacity:.75;line-height:1.2}
+.acc-prev{display:block;width:84px;height:84px}
+.acc-prev svg{width:84px;height:84px;display:block}
+.pet-lock{width:84px;height:84px;display:flex;align-items:center;justify-content:center;font-size:2rem;background:#f4e4cb;border-radius:50%;transform:scale(.7)}
+.pet-gift-ico{font-size:3.4rem;margin:6px 0;animation:pethop .9s ease-out}
+.pet-gift-note{font-style:italic;margin:4px 0 12px;color:#5a3a1a}
+.pet-unlock{margin:10px 0 0;padding:8px 10px;border-radius:12px;background:#fff1c9;color:#7a4c00;font-size:.85rem}
+.pet-row{flex-wrap:wrap}
