@@ -64,17 +64,18 @@
     const v=load(); const btn=$('pet-btn'); if(!btn) return;
     if(!v){ btn.hidden=true; return; }
     $('owner-name').textContent=v.name||'Bei';
-    btn.hidden=false; btn.innerHTML=art(v.pet,years());
+    btn.hidden=false; btn.dataset.pet=v.pet; btn.innerHTML=art(v.pet,years());
   }
   function panel(){
     const v=load(); if(!v) return;
     const y=years(), done=v.mimo===today();
-    open('<div class="pet-big" id="pet-stage">'+art(v.pet,y)+'</div><h2>'+esc(PETS[v.pet].n)+'</h2><p class="pet-l">'+esc(stageText(v.pet,y))+'</p>'+
+    open('<div class="pet-big" id="pet-stage" data-pet="'+v.pet+'">'+art(v.pet,y)+'</div><h2>'+esc(PETS[v.pet].n)+'</h2><p class="pet-l">'+esc(stageText(v.pet,y))+'</p>'+
       '<p class="pet-txt">'+(done?'Hoy ya le has dado su mimo. Vuelve mañana.':'Hola, '+esc(v.name||'Bei')+'. ¿Le das un mimo?')+'</p>'+
       '<button class="pet-cta" id="pet-mimo" type="button"'+(done?' disabled':'')+'>'+(done?'Mimo de hoy ✓':'Dar un mimo 💛')+'</button>'+
       '<button class="pet-back" id="pet-change" type="button">Cambiar de compañero</button><button class="pet-back" id="pet-close" type="button">Cerrar</button>');
     $('pet-close').onclick=close;
     $('pet-change').onclick=()=>{ draft={name:v.name,pet:v.pet}; stepPick(); const n=$('pet-next'); n.onclick=()=>{ const p=draft.pet; const w=load()||{}; w.pet=p; save(w); close(); apply(); }; };
+    const st=$('pet-stage'); st.onclick=()=>{ st.classList.remove('boing'); void st.offsetWidth; st.classList.add('boing'); };
     const m=$('pet-mimo'); if(m) m.onclick=()=>{
       v.mimo=today(); save(v);
       const s=$('pet-stage'); for(let i=0;i<7;i++){ const h=document.createElement('i'); h.className='pet-heart'; h.textContent='💛'; h.style.left=(20+Math.random()*60)+'%'; h.style.animationDelay=(i*90)+'ms'; s.appendChild(h); }
@@ -82,9 +83,10 @@
     };
   }
   function init(){
-    const b=$('pet-btn'); if(b) b.onclick=panel;
+    document.addEventListener('animationend',e=>{ if(e.animationName==='pethop'){ const t=e.target.closest('.hop,.boing'); if(t) t.classList.remove('hop','boing'); } });
+    const b=$('pet-btn'); if(b) b.onclick=()=>{ b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop'); setTimeout(panel,320); };
     wrap().addEventListener('click',e=>{ if(e.target===wrap() && load()) close(); });
-    if(!load()){ draft={name:'',pet:'pato'}; stepName(); } else apply();
+    if(!load()){ draft={name:'Bei',pet:'pato'}; stepPick(); } else apply();
   }
   window.Mascota={init,apply,years,stage};
 })();

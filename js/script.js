@@ -255,10 +255,16 @@ function setStep(activeEl){
 }
 
 function resetFlow(){
+  // Se reinicia todo sin transiciones: si no, la postal que quedaba "activa" reaparecía un instante al abrir la carta
+  const steps = [postcardEl, envelopeEl, letterPaperEl];
+  steps.forEach(el => el.style.transition = 'none');
   postcardFlipEl.classList.remove('is-flipped');
   postcardEl.classList.remove('is-leaving');
   envelopeEl.classList.remove('is-open');
-  letterPaperEl.classList.remove('is-active', 'unroll');
+  letterPaperEl.classList.remove('unroll');
+  steps.forEach(el => el.classList.remove('is-active'));
+  void postcardEl.offsetWidth;                 // fija el estado "apagado" antes de volver a activar transiciones
+  steps.forEach(el => el.style.transition = '');
 }
 
 /* ---------------- Mostrar una pieza (postal o carta) ---------------- */

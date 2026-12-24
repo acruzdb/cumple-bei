@@ -1,0 +1,21 @@
+name: Carta de prueba
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: crear o borrar
+        default: crear
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Carta de prueba
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: node worker/scripts/carta-prueba.mjs https://cumple-bei.bei-8bfad5.workers.dev "${{ inputs.accion }}"
