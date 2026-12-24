@@ -297,6 +297,11 @@ function showPiece(ctx, piece, backTo){
     letterTitleEl.textContent = piece.title || ctx.title;
     letterBodyEl.innerHTML = piece.body.map(p => `<p>${p}</p>`).join('');
     letterSignEl.innerHTML = esc(piece.sign || 'A.').replace(/\n/g, '<br>');
+    const st = piece.style || {};
+    const set = (k, v) => v ? letterScrollEl.setAttribute('data-' + k, v) : letterScrollEl.removeAttribute('data-' + k);
+    set('font', st.font); set('paper', st.paper || 'pergamino'); set('ink', st.ink); set('decor', st.decor);
+    set('sticker', st.sticker); set('size', st.size); set('cap', st.cap === false ? 'off' : '');
+    letterPaperEl.setAttribute('data-paper', st.paper || 'pergamino');
     setStep(envelopeEl);
     sealEl.onclick = breakSeal;
   }

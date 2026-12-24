@@ -272,3 +272,14 @@ test('reiniciar pruebas no toca los borradores', async () => {
   assert.equal(l.pieces[0].body[0], 'Borrador del 31');
   assert.equal(l.pieces[0].sign, 'Yo');
 });
+
+test('aspecto de la carta: valores válidos, el resto se descarta', async () => {
+  const env = makeEnv();
+  const c = { ...carta('cart0001', ['Hola']), style: { font: 'maquina', paper: 'noche', ink: 'rojo-fuego', decor: 'flores', sticker: '🦋', size: 'x', cap: false } };
+  assert.equal((await put(env, 'y2026', { status: 'published', pieces: [c] })).status, 200);
+  const st = (await data(env)).d.birthdays[0].pieces[0].style;
+  assert.deepEqual(st, { font: 'maquina', paper: 'noche', ink: '', decor: 'flores', sticker: '🦋', size: 'm', cap: false });
+  assert.equal((await put(env, 'y2027', { status: 'published', pieces: [carta('cart0002', ['x'])] })).status, 200);
+  const l = (await (await call(env, '/api/admin/letters', { headers: admin })).json()).letters.find(x => x.id === 'y2027');
+  assert.equal(l.pieces[0].style.paper, 'pergamino');
+});
