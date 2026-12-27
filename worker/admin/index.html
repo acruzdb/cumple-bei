@@ -154,6 +154,23 @@ nav#tabs button.on{color:var(--or2)}
 .cs[data-sticker] .letter-postmark{padding-left:3.4rem;text-align:right}
 #letter-paper[data-paper=papel] :is(.scroll-roll),#letter-paper[data-paper=rayado] :is(.scroll-roll),#letter-paper[data-paper=kraft] :is(.scroll-roll),#letter-paper[data-paper=noche] :is(.scroll-roll){display:none}
 
+
+.pdfx{position:absolute;top:1rem;right:1rem;z-index:10;background:rgba(255,255,255,.65);color:var(--ink);border:1px solid rgba(168,78,20,.3);border-radius:999px;padding:.5em 1.1em;font-size:.85rem;letter-spacing:.03em;cursor:pointer;touch-action:manipulation;display:none}
+
+#print-root{display:none}
+@media print{
+  @page{size:A4;margin:0}
+  html,body{height:auto!important;overflow:visible!important;background:#fff!important;margin:0!important}
+  body.printing>*:not(#print-root){display:none!important}
+  body.printing #print-root{display:block}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #print-root .cs{width:100%;min-height:297mm;box-sizing:border-box;padding:28mm 24mm;margin:0;max-height:none!important;height:auto!important;overflow:visible!important;box-shadow:none!important;border-radius:0;transform:none!important}
+  #print-root .letter-body{font-size:14pt}
+  #print-root .letter-title{font-size:24pt}
+  #print-root .letter-sign{font-size:22pt}
+  .cs[data-decor=marco]{outline-offset:-9mm}
+}
+
 .full-paper{border-radius:8px;padding:22px 20px 20px;box-shadow:0 6px 16px rgba(74,47,24,.3);font-family:Georgia,"Times New Roman",serif;font-size:15.5px;line-height:1.6;color:#3a2412;margin-top:2px}
 .full-paper .pm{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.6;margin:0 0 4px}
 .full-paper h5{margin:0 0 14px;font-size:22px;line-height:1.2;padding-bottom:8px;border-bottom:1px solid rgba(74,47,24,.2);font-weight:700}
@@ -573,6 +590,14 @@ function fullPaper(p){
   var at=' data-font="'+st.font+'" data-paper="'+st.paper+'"'+(st.ink?' data-ink="'+st.ink+'"':'')+(st.decor?' data-decor="'+st.decor+'"':'')+(st.sticker?' data-sticker="'+st.sticker+'"':'')+' data-size="'+st.size+'"'+(st.cap===false?' data-cap="off"':'');
   return '<div class="full-paper cs"'+at+' style="'+paperStyle()+'"><p class="letter-postmark">'+dateEs(isB(ed)?(ed.year+'-08-28'):ed.date)+'</p>'+((p.title||isB(ed))?'<h2 class="letter-title" style="color:'+t.ac+'">'+esc(p.title||(ed.year-2004)+' años')+'</h2>':'')+'<div class="letter-body">'+ls+'</div><p class="letter-sign">'+esc(sg).replace(/\n/g,'<br>')+'</p></div>';
 }
+function printCarta(p){
+  var d=document.createElement('div'); d.innerHTML=fullPaper(p); var n=d.firstChild;
+  n.className='cs'; n.removeAttribute('style'); n.style.setProperty('--parchment',(THEMES[ed.theme]||THEMES.cumple).bg);
+  var t=n.querySelector('.letter-title'); if(t&&!n.dataset.ink&&n.dataset.paper!=='noche') t.style.color=(THEMES[ed.theme]||THEMES.cumple).ac;
+  var root=document.createElement('div'); root.id='print-root'; root.appendChild(n); document.body.appendChild(root); document.body.classList.add('printing');
+  var done=function(){ document.body.classList.remove('printing'); root.remove(); window.removeEventListener('afterprint',done); };
+  window.addEventListener('afterprint',done); setTimeout(function(){ window.print(); },60);
+}
 function drawPreview(){
   var box=$('pv'); if(!box) return;
   var p=(ed.sel&&sel(ed.sel)) || ed.pieces[0];
@@ -581,7 +606,8 @@ function drawPreview(){
   if(p.type==='postal'){
     box.innerHTML='<div class="pv"><div class="card'+(p.orientation==='vertical'?' v':'')+'"><div style="'+(hasImg(p)?"background-image:url('"+p.url+"')":'')+'"></div><p>'+esc(p.text||POSTAL_DEFAULT[ed.theme]||POSTAL_DEFAULT.cumple)+'</p></div><div class="note">Así se verá la postal en el móvil de Bei. Al tocarla, se da la vuelta y enseña el mensaje.</div></div>';
   } else {
-    box.innerHTML=fullPaper(p);
+    box.innerHTML=fullPaper(p)+'<button type="button" id="pvPdf" style="margin:10px 0 0;width:100%;padding:11px;border-radius:12px;border:2px solid #3a2412;background:none;font-weight:700;color:#3a2412">⬇ Guardar en PDF</button>';
+    $('pvPdf').onclick=function(){ printCarta(p); };
   }
 }
 

@@ -40,3 +40,20 @@
 .cs[data-sticker] .letter-postmark{padding-left:3.4rem;text-align:right}
 #letter-paper[data-paper=papel] :is(.scroll-roll),#letter-paper[data-paper=rayado] :is(.scroll-roll),#letter-paper[data-paper=kraft] :is(.scroll-roll),#letter-paper[data-paper=noche] :is(.scroll-roll){display:none}
 .cs[data-sticker] .letter-title{margin-top:1.6rem}
+
+/* ===== Guardar la carta en PDF ===== */
+.pdf-btn{position:absolute;top:1rem;right:1rem;z-index:10;background:rgba(255,255,255,.65);color:var(--ink);border:1px solid rgba(168,78,20,.3);border-radius:999px;padding:.5em 1.1em;font-size:.85rem;letter-spacing:.03em;cursor:pointer;touch-action:manipulation;display:none}
+#letter-view.has-letter .pdf-btn{display:block}
+#print-root{display:none}
+@media print{
+  @page{size:A4;margin:0}
+  html,body{height:auto!important;overflow:visible!important;background:#fff!important;margin:0!important}
+  body.printing>*:not(#print-root){display:none!important}
+  body.printing #print-root{display:block}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #print-root .cs{width:100%;min-height:297mm;box-sizing:border-box;padding:28mm 24mm;margin:0;max-height:none!important;height:auto!important;overflow:visible!important;box-shadow:none!important;border-radius:0;transform:none!important}
+  #print-root .letter-body{font-size:14pt}
+  #print-root .letter-title{font-size:24pt}
+  #print-root .letter-sign{font-size:22pt}
+  .cs[data-decor=marco]{outline-offset:-9mm}
+}

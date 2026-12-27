@@ -249,10 +249,33 @@ function showTable(ctx){
 }
 
 /* ---------------- Estado de los pasos (postal → sobre → carta) ---------------- */
+function printLetterNode(node){
+  const root = document.createElement('div'); root.id = 'print-root'; root.appendChild(node);
+  document.body.appendChild(root); document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); root.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 60);
+}
+document.getElementById('pdf-btn').addEventListener('click', () => {
+  if (!current || current.piece.type !== 'carta') return;
+  const c = letterScrollEl.cloneNode(true);
+  c.className = 'cs'; c.removeAttribute('id'); c.removeAttribute('style');
+  const cs = getComputedStyle(letterScrollEl);
+  c.style.setProperty('--parchment', cs.backgroundColor);
+  if (!c.dataset.ink && c.dataset.paper !== 'noche') {
+    [['.letter-title', '.letter-title'], ['.letter-body', '.letter-body'], ['.letter-sign', '.letter-sign'], ['.letter-postmark', '.letter-postmark']].forEach(([s]) => {
+      const o = letterScrollEl.querySelector(s), n = c.querySelector(s);
+      if (o && n) n.style.color = getComputedStyle(o).color;
+    });
+  }
+  c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  printLetterNode(c);
+});
 function setStep(activeEl){
   [postcardEl, envelopeEl, letterPaperEl].forEach(el => {
     el.classList.toggle('is-active', el === activeEl);
   });
+  document.getElementById('letter-view').classList.toggle('has-letter', activeEl === letterPaperEl);
 }
 
 function resetFlow(){
