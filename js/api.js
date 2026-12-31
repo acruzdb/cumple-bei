@@ -110,5 +110,41 @@ const Api = (function () {
     try { fetch(url('/api/pet'), { method: 'PUT', headers: authHeaders(), body: JSON.stringify(pet) }).catch(() => {}); } catch (e) {}
   }
 
-  return { boot, login, load, opened, getPet, putPet, gifts: () => gifts, photo: (key, pid) => photos[key + '/' + pid] || null, today: () => today };
+  /* ---- avisos al móvil ---- */
+  const b64ToBytes = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - s.length % 4) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+  const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  async function pushState() {
+    if (!pushOk()) return 'no';
+    if (Notification.permission === 'denied') return 'denied';
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      return sub && Notification.permission === 'granted' ? 'on' : 'off';
+    } catch (e) { return 'off'; }
+  }
+  async function pushOn() {
+    if (!pushOk()) throw new Error('Este navegador no permite avisos');
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error('Sin permiso para avisar');
+    const reg = await navigator.serviceWorker.ready;
+    const k = await fetch(url('/api/push/key'), { headers: authHeaders() });
+    if (!k.ok) throw new Error('No se pudo preparar el aviso');
+    const key = (await k.json()).key;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+    const r = await fetch(url('/api/push/subscribe'), { method: 'POST', headers: authHeaders(), body: JSON.stringify({ endpoint: sub.endpoint }) });
+    if (!r.ok) throw new Error('No se pudo guardar el aviso');
+  }
+  async function pushOff() {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) {
+        await fetch(url('/api/push/subscribe'), { method: 'DELETE', headers: authHeaders(), body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+        await sub.unsubscribe();
+      }
+    } catch (e) {}
+  }
+
+  return { pushState, pushOn, pushOff, boot, login, load, opened, getPet, putPet, gifts: () => gifts, photo: (key, pid) => photos[key + '/' + pid] || null, today: () => today };
 })();

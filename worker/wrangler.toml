@@ -22,6 +22,10 @@ database_id = "__D1_ID__"
 binding = "PHOTOS"
 id = "__KV_ID__"
 
+[triggers]
+# Cada hora mira si hay algo nuevo para Bei y le manda el aviso al móvil (gratis)
+crons = ["0 * * * *"]
+
 [vars]
 # Webs que pueden pedir cartas a este servidor (separadas por comas)
 ALLOWED_ORIGINS = "https://acruzdb.github.io,https://appassets.androidplatform.net"

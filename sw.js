@@ -1,7 +1,7 @@
 // Service worker: permite instalar la web y abrirla sin conexión.
 // Estrategia: primero la red (así las cartas nuevas llegan siempre) y,
 // si no hay conexión, lo último que se guardó.
-const CACHE = 'correo-bei-v14';
+const CACHE = 'correo-bei-v15';
 const CORE = [
   './', 'index.html', 'css/style.css', 'css/diseno.css', 'css/personaliza.css',
   'js/config.js', 'js/api.js', 'js/letters-data.js', 'js/special-data.js', 'js/sonido.js', 'js/script.js', 'js/mascota.js', 'js/mascota-svg.js',
@@ -52,4 +52,22 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(req).then(hit => hit || caches.match('index.html')))
   );
+});
+
+/* Avisos: el servidor manda un empujón sin texto y aquí se muestra el aviso */
+self.addEventListener('push', e => {
+  e.waitUntil(self.registration.showNotification('El correo de Bei', {
+    body: 'Tienes algo nuevo en tu buzón 💌',
+    icon: 'assets/icons/icon-192.png',
+    badge: 'assets/icons/icon-192.png',
+    tag: 'correo-bei-nuevo',
+    renotify: true
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) { if ('focus' in c) return c.focus(); }
+    return clients.openWindow('./');
+  }));
 });

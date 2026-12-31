@@ -295,3 +295,40 @@ test('aspecto de la carta: valores válidos, el resto se descarta', async () => 
   const l = (await (await call(env, '/api/admin/letters', { headers: admin })).json()).letters.find(x => x.id === 'y2027');
   assert.equal(l.pieces[0].style.paper, 'pergamino');
 });
+
+test('avisos al móvil: claves, apuntarse, solo avisa de lo nuevo y de día', async () => {
+  const env = makeEnv();
+  assert.equal((await call(env, '/api/push/key')).status, 401);
+  const { token } = await (await login(env)).json();
+  const auth = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+  const key = (await (await call(env, '/api/push/key', { headers: auth })).json()).key;
+  assert.ok(key.length >= 86, 'clave pública P-256');
+  assert.equal((await (await call(env, '/api/push/key', { headers: auth })).json()).key, key, 'siempre la misma');
+  assert.equal((await call(env, '/api/push/subscribe', { method: 'POST', headers: auth, body: JSON.stringify({ endpoint: 'http://mal' }) })).status, 400);
+  assert.equal((await call(env, '/api/push/subscribe', { method: 'POST', body: JSON.stringify({ endpoint: 'https://push.test/abc123456' }) })).status, 401);
+
+  // una carta que ya estaba desbloqueada antes de apuntarse NO cuenta como nueva
+  await put(env, 'vieja', { name: 'Vieja', date: '2020-01-01', status: 'published', pieces: [carta('aaaa1111', ['Hola'])] });
+  assert.equal((await call(env, '/api/push/subscribe', { method: 'POST', headers: auth, body: JSON.stringify({ endpoint: 'https://push.test/abc123456' }) })).status, 200);
+
+  const llamadas = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { llamadas.push({ u: String(u), h: o.headers }); return new Response(null, { status: 201 }); };
+  try {
+    const { notifyNew } = await import('../src/index.js');
+    const dia = new Date('2026-06-10T10:00:00Z'), noche = new Date('2026-06-10T01:00:00Z');
+    assert.equal((await notifyNew(env, dia)).skipped, 'nada nuevo');
+    await put(env, 'nueva', { name: 'Nueva', date: '2020-02-02', status: 'published', pieces: [carta('bbbb2222', ['Hola otra vez'])] });
+    assert.equal((await notifyNew(env, noche)).skipped, 'de noche', 'no avisa de madrugada');
+    const r = await notifyNew(env, dia);
+    assert.equal(r.fresh, 1); assert.equal(r.sent, 1);
+    assert.equal(llamadas.length, 1);
+    assert.match(llamadas[0].h.Authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/);
+    assert.equal((await notifyNew(env, dia)).skipped, 'nada nuevo', 'solo una vez');
+    const t = await call(env, '/api/admin/push-test', { method: 'POST', headers: admin });
+    assert.deepEqual(await t.json(), { subs: 1, sent: 1 });
+    globalThis.fetch = async () => new Response(null, { status: 410 });
+    assert.deepEqual(await (await call(env, '/api/admin/push-test', { method: 'POST', headers: admin })).json(), { subs: 1, sent: 0 });
+    assert.deepEqual(await (await call(env, '/api/admin/push-test', { method: 'POST', headers: admin })).json(), { subs: 0, sent: 0 }, 'borra los móviles que ya no existen');
+  } finally { globalThis.fetch = realFetch; }
+});

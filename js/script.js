@@ -649,8 +649,31 @@ function renderSpecial(){
   applyRead();
 }
 
+const spNotify = document.getElementById('sp-notify');
+async function renderNotify(){
+  const st = await Api.pushState();
+  if (st === 'no'){ spNotify.hidden = true; return; }
+  spNotify.hidden = false;
+  spNotify.dataset.state = st;
+  spNotify.innerHTML = st === 'on'
+    ? '<span>🔔</span><span><b>Avisos activados</b><small>Te avisaré cuando llegue algo nuevo · toca para quitarlos</small></span>'
+    : st === 'denied'
+    ? '<span>🔕</span><span><b>Avisos bloqueados</b><small>Actívalos en los ajustes del navegador para esta web</small></span>'
+    : '<span>🔔</span><span><b>Avísame cuando llegue algo nuevo</b><small>Una notificación en el móvil, aunque no tengas la web abierta</small></span>';
+}
+spNotify.addEventListener('click', async () => {
+  const st = spNotify.dataset.state;
+  if (st === 'denied'){ showToast('Tienes los avisos bloqueados: actívalos en los ajustes del navegador 🔕'); return; }
+  try {
+    if (st === 'on'){ await Api.pushOff(); showToast('Avisos desactivados'); }
+    else { await Api.pushOn(); showToast('¡Listo! Te avisaré cuando llegue algo nuevo 🔔'); }
+  } catch (e){ showToast(e.message || 'No se pudo cambiar el aviso'); }
+  renderNotify();
+});
+
 function openSpecial(){
   renderSpecial();
+  renderNotify();
   specialSheet.style.transform = '';
   specialWrap.classList.add('is-open');
   specialWrap.setAttribute('aria-hidden', 'false');

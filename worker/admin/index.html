@@ -450,10 +450,15 @@ function renderSet(){
    '<div class="item"><div class="ic em">🔑</div><span class="tx"><div class="t">Contraseñas</div><div class="s">Se cambian en GitHub, en los secretos del repositorio (ADMIN_PASSWORD y BEI_CODE).</div></span></div>'+
    '<div class="item"><div class="ic em">🧹</div><span class="tx"><div class="t">Antes de dársela a Bei</div><div class="s">Borra lo que se guardó al probar tú: su compañero elegido y las cartas marcadas como abiertas, también en los móviles donde lo probaste (se limpia la próxima vez que abran la web). No toca cartas, borradores ni regalos.</div></span></div>'+
    '<button class="btn bad wide" id="rst" style="margin-top:8px">Reiniciar pruebas</button>'+
+   '<div class="item" style="margin-top:14px"><div class="ic em">🔔</div><span class="tx"><div class="t">Avisos en el móvil de Bei</div><div class="s">Cada hora (de 9:00 a 23:00) el servidor mira si hay algo nuevo desbloqueado y le avisa una vez. Aquí puedes mandar un aviso de prueba a los móviles que lo tengan activado.</div></span></div>'+
+   '<button class="btn sec wide" id="ptest" style="margin-top:8px">Enviar aviso de prueba</button>'+
    '<button class="btn sec wide" id="out" style="margin-top:14px">Cerrar sesión</button>';
   $('rst').onclick=function(){
     if(!confirm('¿Borrar el compañero guardado y las aperturas? Bei tendrá que elegir su compañero la primera vez.')) return;
     api('/api/admin/reset-test',{method:'POST'}).then(function(){ toast('Pruebas reiniciadas ✓'); return load(); }).catch(function(e){ toast(e.message); });
+  };
+  $('ptest').onclick=function(){
+    api('/api/admin/push-test',{method:'POST'}).then(function(r){ toast(r.subs?('Enviado a '+r.sent+' de '+r.subs+' móviles ✓'):'Ningún móvil tiene los avisos activados'); }).catch(function(e){ toast(e.message); });
   };
   $('out').onclick=function(){ localStorage.removeItem('adm-pw'); pw=''; showApp(false); $('login').hidden=false; };
 }

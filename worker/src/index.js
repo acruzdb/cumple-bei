@@ -111,6 +111,7 @@ async function ensureSchema(env) {
   if (migrated.has(env.DB)) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS opens (id TEXT NOT NULL, pid TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (id, pid))').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, created INTEGER NOT NULL)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pet (space TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS gifts (id TEXT PRIMARY KEY, space TEXT NOT NULL DEFAULT \'bei\', item TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', date TEXT NOT NULL, created INTEGER NOT NULL)').run();
   const { results: cols } = await env.DB.prepare('PRAGMA table_info(letters)').all();
@@ -232,6 +233,9 @@ const adminRow = r => ({
 
 /* ---------- manejador principal ---------- */
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(notifyNew(env).catch(e => console.error('notify', e && e.message)));
+  },
   async fetch(req, env) {
     const url = new URL(req.url);
     const path = url.pathname;
@@ -257,6 +261,84 @@ export default {
   },
 };
 
+
+/* ---------- avisos al móvil (Web Push sin texto: gratis y sin claves que copiar) ---------- */
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64uText = str => b64u(enc.encode(str));
+
+/* El par de claves se crea la primera vez y se guarda en la base privada */
+async function vapidKeys(env) {
+  const row = await env.DB.prepare("SELECT v FROM meta WHERE k = 'vapid'").first();
+  if (row) return JSON.parse(row.v);
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pub = b64u(await crypto.subtle.exportKey('raw', kp.publicKey));
+  const jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const v = { pub, jwk };
+  await env.DB.prepare("INSERT INTO meta (k, v) VALUES ('vapid', ?) ON CONFLICT(k) DO NOTHING").bind(JSON.stringify(v)).run();
+  const again = await env.DB.prepare("SELECT v FROM meta WHERE k = 'vapid'").first();
+  return JSON.parse(again.v);
+}
+
+async function sendPush(env, endpoint) {
+  const keys = await vapidKeys(env);
+  const key = await crypto.subtle.importKey('jwk', keys.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const head = b64uText(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  const body = b64uText(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:aviso@cumple-bei.invalid' }));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body));
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: `vapid t=${head}.${body}.${b64u(sig)}, k=${keys.pub}`, TTL: '86400', Urgency: 'normal', 'Content-Length': '0' },
+  });
+  return res.status;
+}
+
+/* Manda el aviso a todos los móviles apuntados; los que ya no existen se borran */
+export async function pushAll(env) {
+  const { results } = await env.DB.prepare('SELECT endpoint FROM push_subs').all();
+  let sent = 0;
+  for (const r of results) {
+    try {
+      const st = await sendPush(env, r.endpoint);
+      if (st === 404 || st === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(r.endpoint).run();
+      else if (st >= 200 && st < 300) sent++;
+    } catch (e) { console.error('push', e && e.message); }
+  }
+  return { subs: results.length, sent };
+}
+
+/* Todo lo que Bei ya puede ver: cartas publicadas y completas cuya fecha ha llegado, y regalos */
+async function reachedKeys(env, today) {
+  const keys = [];
+  const { results } = await env.DB.prepare("SELECT id, pieces FROM letters WHERE space = ? AND status = 'published' AND date <= ?").bind(SPACE, today).all();
+  for (const r of results) if (parsePieces(r.pieces).filter(isComplete).length) keys.push(r.id);
+  const { results: g } = await env.DB.prepare('SELECT id FROM gifts WHERE space = ? AND date <= ?').bind(SPACE, today).all();
+  for (const r of g) keys.push('g:' + r.id);
+  return keys;
+}
+const readPushed = async env => {
+  const row = await env.DB.prepare("SELECT v FROM meta WHERE k = 'pushed'").first();
+  try { return row ? JSON.parse(row.v) : null; } catch { return null; }
+};
+const savePushed = (env, list) => env.DB.prepare("INSERT INTO meta (k, v) VALUES ('pushed', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(list)).run();
+
+/* Se ejecuta cada hora: si hay algo nuevo visible para Bei y es de día, se avisa una sola vez */
+export async function notifyNew(env, now = new Date()) {
+  await ensureSchema(env);
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(now));
+  if (hour < 9 || hour >= 23) return { skipped: 'de noche' };
+  const sub = await env.DB.prepare('SELECT COUNT(*) AS n FROM push_subs').first();
+  if (!sub || !sub.n) return { skipped: 'sin móviles' };
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ }).format(now);
+  const reached = await reachedKeys(env, today);
+  const before = await readPushed(env);
+  if (before === null) { await savePushed(env, reached); return { skipped: 'primera vez' }; }
+  const fresh = reached.filter(k => !before.includes(k));
+  if (!fresh.length) return { skipped: 'nada nuevo' };
+  const out = await pushAll(env);
+  await savePushed(env, [...new Set([...before, ...reached])]);
+  return { fresh: fresh.length, ...out };
+}
+
 const getRow = (env, id) => env.DB.prepare('SELECT * FROM letters WHERE id = ? AND space = ?').bind(id, SPACE).first();
 
 async function route(req, env, url) {
@@ -275,6 +357,34 @@ async function route(req, env, url) {
       return json({ error: 'Código incorrecto' }, 401, req, env);
     }
     return json({ token: await beiToken(env) }, 200, req, env);
+  }
+
+
+  /* --- Bei: apuntar su móvil para recibir avisos --- */
+  if (path === '/api/push/key' && req.method === 'GET') {
+    if (!(await isBei(req, url, env))) return json({ error: 'No autorizado' }, 401, req, env);
+    await ensureSchema(env);
+    return json({ key: (await vapidKeys(env)).pub }, 200, req, env);
+  }
+  if (path === '/api/push/subscribe' && (req.method === 'POST' || req.method === 'DELETE')) {
+    if (!(await isBei(req, url, env))) return json({ error: 'No autorizado' }, 401, req, env);
+    await ensureSchema(env);
+    let endpoint = '';
+    try { endpoint = String((await req.json()).endpoint || ''); } catch { /* vacío */ }
+    if (!/^https:\/\/[^\s]{10,1000}$/.test(endpoint)) return json({ error: 'Móvil no válido' }, 400, req, env);
+    if (req.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(endpoint).run();
+      return json({ ok: true }, 200, req, env);
+    }
+    // lo que ya existe no cuenta como "nuevo": solo se avisará de lo que llegue a partir de ahora
+    if ((await readPushed(env)) === null) await savePushed(env, await reachedKeys(env, today));
+    await env.DB.prepare('INSERT INTO push_subs (endpoint, created) VALUES (?, ?) ON CONFLICT(endpoint) DO NOTHING').bind(endpoint, Date.now()).run();
+    return json({ ok: true }, 200, req, env);
+  }
+  if (path === '/api/admin/push-test' && req.method === 'POST') {
+    if (!isAdmin(req, env)) return json({ error: 'No autorizado' }, 401, req, env);
+    await ensureSchema(env);
+    return json(await pushAll(env), 200, req, env);
   }
 
   /* --- Bei: lo que ya se puede ver (la fecha se comprueba AQUÍ) --- */

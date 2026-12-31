@@ -627,3 +627,9 @@ button.cal-d{ cursor:pointer; touch-action:manipulation; }
 .letter-paper.unroll.is-active .scroll-sheet,
 .letter-paper.unroll.is-active .scroll-roll--bottom,
 .letter-paper.unroll.is-active .scroll-shadow{ animation-duration: 2.1s; }
+
+.sp-notify{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:12px 14px;text-align:left;font:inherit;color:#5a3b1f;background:#fffdf8;border:2px solid #ecd6bb;border-radius:16px;touch-action:manipulation}
+.sp-notify[hidden]{display:none}
+.sp-notify>span:first-child{font-size:22px}.sp-notify b{display:block;font-size:14px;color:#a84e14}.sp-notify small{display:block;font-size:12px;line-height:1.35;color:#8a6a4c}
+.sp-notify[data-state=on]{background:#f4fbef;border-color:#cfe3bf}.sp-notify[data-state=on] b{color:#3f7a2a}
+.sp-notify:focus-visible{outline:3px solid #c4601c;outline-offset:2px}
