@@ -249,6 +249,18 @@ test('reiniciar pruebas: borra compañero y aperturas, deja cartas y regalos', a
   assert.equal((await data(env)).d.birthdays.length, 1);
 });
 
+test('reiniciar pruebas: manda una marca nueva para que los móviles limpien lo suyo', async () => {
+  const env = makeEnv();
+  await put(env, 'y2026', { status: 'published', pieces: [carta('cart0001', ['Hola'])] });
+  assert.equal((await data(env)).d.reset, '');
+  await call(env, '/api/admin/reset-test', { method: 'POST', headers: admin });
+  const a = (await data(env)).d.reset;
+  assert.ok(a && typeof a === 'string');
+  assert.equal((await data(env)).d.reset, a);
+  await call(env, '/api/admin/reset-test', { method: 'POST', headers: admin });
+  assert.notEqual((await data(env)).d.reset, a);
+});
+
 test('firma de la carta: se guarda, se limpia y llega a Bei', async () => {
   const env = makeEnv();
   const c = { ...carta('cart0001', ['Hola']), sign: '  Con todo mi amor,  \n\n Ana  ' };

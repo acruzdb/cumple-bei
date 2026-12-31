@@ -21,6 +21,17 @@ const Api = (function () {
   let today = '';
   let gifts = [];
 
+  /* Tras "Reiniciar pruebas" en el panel, el servidor manda una marca nueva: este móvil borra lo que guardó
+     (compañero, cartas leídas, avisos vistos) para no volver a subirlo ni mostrarlo. */
+  const RESET_KEY = 'bei-reset';
+  const LOCAL_KEYS = ['cb_mascota_v1', 'bei-read', 'bei-special-seen'];
+  function syncReset(mark) {
+    mark = String(mark || '');
+    if (!mark || ls.get(RESET_KEY) === mark) return;
+    LOCAL_KEYS.forEach(k => ls.del(k));
+    ls.set(RESET_KEY, mark);
+  }
+
   /* vuelca lo que manda el servidor en LETTERS y SPECIAL */
   function apply(data) {
     if (!data || data.v !== 2) throw new Error('formato antiguo');
@@ -59,6 +70,7 @@ const Api = (function () {
     if (res.status === 401) { token = ''; ls.del(TOKEN_KEY); return { needsCode: true }; }
     if (!res.ok) return { error: 'server' };
     const data = await res.json();
+    syncReset(data.reset);
     try { apply(data); } catch (e) { return { error: 'server' }; }
     ls.set(CACHE_KEY, JSON.stringify(data));
     return { ok: true };

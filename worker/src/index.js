@@ -110,6 +110,7 @@ const migrated = new WeakSet();
 async function ensureSchema(env) {
   if (migrated.has(env.DB)) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS opens (id TEXT NOT NULL, pid TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (id, pid))').run();
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS pet (space TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)').run();
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS gifts (id TEXT PRIMARY KEY, space TEXT NOT NULL DEFAULT \'bei\', item TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', date TEXT NOT NULL, created INTEGER NOT NULL)').run();
   const { results: cols } = await env.DB.prepare('PRAGMA table_info(letters)').all();
@@ -297,7 +298,8 @@ async function route(req, env, url) {
       }
     }
     const { results: giftRows } = await env.DB.prepare('SELECT id, item, note, date FROM gifts WHERE space = ? AND date <= ? ORDER BY date').bind(SPACE, today).all();
-    return json({ v: 2, today, birthdays, special, gifts: giftRows }, 200, req, env);
+    const resetRow = await env.DB.prepare("SELECT v FROM meta WHERE k = 'reset'").first();
+    return json({ v: 2, today, birthdays, special, gifts: giftRows, reset: resetRow ? resetRow.v : '' }, 200, req, env);
   }
 
   /* --- Bei: ha abierto una carta (se anota y, si hay aviso configurado, se avisa) --- */
@@ -378,6 +380,9 @@ async function route(req, env, url) {
     if (path === '/api/admin/reset-test' && req.method === 'POST') {
       await env.DB.prepare('DELETE FROM pet WHERE space = ?').bind(SPACE).run();
       await env.DB.prepare('DELETE FROM opens').run();
+      /* marca de reinicio: las webs de Bei la comparan con la suya y limpian lo que guardaron en el móvil */
+      const mark = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await env.DB.prepare("INSERT INTO meta (k, v) VALUES ('reset', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(mark).run();
       return json({ ok: true }, 200, req, env);
     }
     if (path === '/api/admin/opens' && req.method === 'GET') {
