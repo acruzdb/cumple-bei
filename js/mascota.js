@@ -143,6 +143,20 @@
     const left=Math.max(0,Math.ceil((to-new Date())/DAY));
     return {pct,left,to};
   }
+  const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  function fechaLarga(d){ return d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear(); }
+  // diferencia de calendario entre dos fechas: años, meses y días completos
+  function diff(a,b){
+    let y=b.getFullYear()-a.getFullYear(), m=b.getMonth()-a.getMonth(), d=b.getDate()-a.getDate();
+    if(d<0){ m--; d+=new Date(b.getFullYear(),b.getMonth(),0).getDate(); }
+    if(m<0){ y--; m+=12; }
+    return {y:Math.max(0,y),m:Math.max(0,m),d:Math.max(0,d)};
+  }
+  function partes(x){
+    const o=[]; if(x.y) o.push(x.y+(x.y===1?' año':' años')); if(x.m) o.push(x.m+(x.m===1?' mes':' meses')); if(x.d||!o.length) o.push(x.d+(x.d===1?' día':' días'));
+    return o.length>1?o.slice(0,-1).join(', ')+' y '+o[o.length-1]:o[0];
+  }
+  function hoy0(){ const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate()); }
   function leftText(n){ if(n>=60){ const m=Math.round(n/30.44); return m+' meses'; } return n+(n===1?' día':' días'); }
 
   /* ---- qué tiene desbloqueado: regalos recibidos + mimos seguidos ---- */
@@ -195,11 +209,12 @@
   function panel(){
     const v=load(); if(!v) return;
     const y=years(), P=PETS[v.pet], done=v.mimo===today(), nx=nextStage(y), st=stage(y);
-    const bar=nx?('<div class="pet-next"><b>Siguiente etapa: '+esc(P.st[st].toLowerCase())+'</b><div class="pet-bar"><i style="width:'+nx.pct+'%"></i></div><span>Dentro de '+leftText(nx.left)+'</span></div>')
+    const bar=nx?('<div class="pet-next"><b>Siguiente etapa: '+esc(P.st[st].toLowerCase())+'</b><div class="pet-bar"><i style="width:'+nx.pct+'%"></i></div><span>Faltan '+partes(diff(hoy0(),nx.to))+' · el '+fechaLarga(nx.to)+'</span></div>')
       :'<div class="pet-next"><b>Etapa final</b><div class="pet-bar"><i style="width:100%"></i></div><span>'+(y>=9?'Ya brilla por vuestros '+(y+1)+' años juntos':'Ya ha crecido del todo')+'</span></div>';
     open('<p class="pet-top">Tu compañero</p><h2>'+esc(P.n)+'</h2>'+
       '<div class="pet-big" id="pet-stage" data-pet="'+v.pet+'">'+art(v.pet,y,v.wear)+'<div class="pet-say" id="pet-say"></div></div>'+
-      '<div class="pet-stats"><div><b>'+daysTogether()+'</b><small>días juntos</small></div><div><b id="pet-rc">'+streak(v)+'</b><small>mimos seguidos</small></div><div><b>'+st+'/4</b><small>etapa · '+esc(P.st[st-1].toLowerCase())+'</small></div></div>'+bar+
+      '<div class="pet-stats"><div><b>'+daysTogether()+'</b><small>días juntos</small></div><div><b id="pet-rc">'+streak(v)+'</b><small>mimos seguidos</small></div><div><b>'+st+'/4</b><small>etapa · '+esc(P.st[st-1].toLowerCase())+'</small></div></div>'+
+      '<p class="pet-since">💛 Juntos desde el <b>'+fechaLarga(START)+'</b><br>'+partes(diff(START,hoy0()))+' a vuestro lado</p>'+bar+
       '<button class="pet-cta pet-cta-h" id="pet-mimo" type="button"'+(done?' disabled':'')+'>'+(done?'Mimo de hoy ✓':'💛 Dar un mimo')+'</button>'+
       '<div class="pet-row"><button class="pet-sec" id="pet-mem" type="button">🏅 Recuerdos</button><button class="pet-sec" id="pet-acc" type="button">👒 Armario</button><button class="pet-sec" id="pet-change" type="button">🔄 Cambiar</button><button class="pet-sec" id="pet-close" type="button">Cerrar</button></div>');
     $('pet-acc').onclick=wardrobe;

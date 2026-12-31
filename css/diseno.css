@@ -160,11 +160,11 @@ body{ -webkit-font-smoothing:antialiased; }
 }
 .envelope.is-open .seal{ transform: translate(-50%,-50%) rotate(-6deg); opacity:1; pointer-events:none; }
 .envelope.is-open .seal-pulse{ display:none; }
-.envelope.is-open .seal-half--l{ animation: seal-l .85s var(--io) forwards; }
-.envelope.is-open .seal-half--r{ animation: seal-r .85s var(--io) forwards; }
+.envelope.is-open .seal-half--l{ animation: seal-l 1.05s linear forwards; }
+.envelope.is-open .seal-half--r{ animation: seal-r 1.05s linear forwards; }
 .envelope.is-open .seal-crumb{ animation: seal-crumb .95s cubic-bezier(.3,.6,.5,1) forwards; }
-@keyframes seal-l{ 0%{transform:none;opacity:1} 10%{transform:translateY(1px) scale(.95);opacity:1} 50%{transform:translate(-15px,9px) rotate(-14deg);opacity:1} 100%{transform:translate(-26px,40px) rotate(-34deg);opacity:0} }
-@keyframes seal-r{ 0%{transform:none;opacity:1} 10%{transform:translateY(1px) scale(.95);opacity:1} 50%{transform:translate(15px,9px) rotate(14deg);opacity:1} 100%{transform:translate(26px,40px) rotate(34deg);opacity:0} }
+@keyframes seal-l{ 0%{transform:none;opacity:1;animation-timing-function:ease-out} 12%{transform:translateY(-3px) scale(1.04) rotate(-2deg);opacity:1;animation-timing-function:cubic-bezier(.5,0,.9,.6)} 55%{transform:translate(-20px,46px) rotate(-26deg);opacity:1;animation-timing-function:ease-out} 68%{transform:translate(-26px,34px) rotate(-30deg);opacity:1;animation-timing-function:ease-in} 85%{transform:translate(-30px,48px) rotate(-36deg);opacity:1} 100%{transform:translate(-32px,52px) rotate(-38deg);opacity:0} }
+@keyframes seal-r{ 0%{transform:none;opacity:1;animation-timing-function:ease-out} 12%{transform:translateY(-3px) scale(1.04) rotate(2deg);opacity:1;animation-timing-function:cubic-bezier(.5,0,.9,.6)} 55%{transform:translate(20px,50px) rotate(30deg);opacity:1;animation-timing-function:ease-out} 68%{transform:translate(27px,37px) rotate(34deg);opacity:1;animation-timing-function:ease-in} 85%{transform:translate(31px,52px) rotate(40deg);opacity:1} 100%{transform:translate(33px,56px) rotate(42deg);opacity:0} }
 @keyframes seal-crumb{ 0%{transform:translate(0,0) scale(.6);opacity:0} 8%{opacity:1} 38%{transform:translate(var(--dx),calc(var(--dy)*-.9)) scale(1)} 100%{transform:translate(calc(var(--dx)*1.3),calc(var(--dy)*.3 + 70px)) scale(.7);opacity:0} }
 .envelope-flap{ transition: transform .8s var(--io) .1s; }
 
@@ -617,3 +617,13 @@ button.cal-d{ cursor:pointer; touch-action:manipulation; }
 .pet-gift-note{font-style:italic;margin:4px 0 12px;color:#5a3a1a}
 .pet-unlock{margin:10px 0 0;padding:8px 10px;border-radius:12px;background:#fff1c9;color:#7a4c00;font-size:.85rem}
 .pet-row{flex-wrap:wrap}
+
+.pet-since{margin:2px 0 12px;font-size:13px;line-height:1.5;color:#6b4a2b;text-align:center}.pet-since b{color:#a84e14}
+
+/* Solapa: se abre con un pequeño rebote; la carta asoma con un muelle suave */
+.envelope-flap{ transition: transform .8s cubic-bezier(.3,1.35,.5,1) .12s; }
+.letter-paper.step{ transform: translateY(46px) scale(.93) rotate(-1.2deg); transition: transform .9s var(--sp), opacity .5s var(--ease-soft); }
+.letter-paper.step.is-active{ transform: translateY(0) scale(1) rotate(0deg); }
+.letter-paper.unroll.is-active .scroll-sheet,
+.letter-paper.unroll.is-active .scroll-roll--bottom,
+.letter-paper.unroll.is-active .scroll-shadow{ animation-duration: 2.1s; }
