@@ -28,8 +28,8 @@
 
   --shadow: rgba(74,47,24,.35);
 
-  --font-display: 'Cinzel', serif;
-  --font-body:    'EB Garamond', serif;
+  --font-display: 'Gelasio', Georgia, serif;
+  --font-body:    'DM Sans', system-ui, sans-serif;
   --font-script:  'Dancing Script', cursive;
 
   --ease: cubic-bezier(.22,.68,0,1);
@@ -705,10 +705,11 @@ button{ font-family: inherit; }
   padding-bottom: .5rem;
 }
 .letter-body{
-  font-size: clamp(1.05rem, 2.6vw, 1.18rem);
-  line-height: 1.75;
+  font-size: clamp(1.02rem, 2.6vw, 1.12rem);
+  line-height: 1.9;
+  padding-inline: .3rem;
 }
-.letter-body p{ margin: 0 0 1.1em; }
+.letter-body p{ margin: 0 0 1.35em; }
 .letter-body p:first-letter{
   font-family: var(--font-script);
   font-size: 1.7em;
